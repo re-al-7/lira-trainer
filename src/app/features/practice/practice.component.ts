@@ -371,19 +371,27 @@ export class PracticeComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Comparar solo el nombre de la nota (ignorar octava): corrige errores de octava
+    // en liras de barra metálica donde Pitchy a veces detecta la octava superior.
     const sameNote = detected.note.name === expected.note.name;
-    const cents = Math.abs(detected.cents);
+    const wrongOctave = sameNote && detected.note.octave !== expected.note.octave;
+    // Para cents: si hay error de octava, recalcular vs la frecuencia esperada real
+    const centsVsExpected = wrongOctave
+      ? Math.round(1200 * Math.log2(detected.detectedFrequency / expected.note.frequency))
+      : detected.cents;
+    const cents = Math.abs(centsVsExpected);
 
-    if (sameNote && cents <= 25) {
+    if (sameNote && cents <= 50) {
+      // ✅ Nota correcta (se acepta hasta ±50¢ para cubrir errores de octava y desafinación)
       this.correctCount.update(c => c + 1);
       this.feedback.set('correct');
-      this.feedbackSub.set(null);
+      this.feedbackSub.set(wrongOctave ? `Octava ${detected.note.octave} (esperada ${expected.note.octave})` : null);
       this._blockAndAdvance(600);
-    } else if (sameNote && cents > 25) {
+    } else if (sameNote && cents > 50) {
       this.feedback.set('off-tune');
-      this.feedbackSub.set(detected.cents > 0
-        ? `Baja ${Math.round(detected.cents)}¢`
-        : `Sube ${Math.round(Math.abs(detected.cents))}¢`
+      this.feedbackSub.set(centsVsExpected > 0
+        ? `Baja ${Math.round(centsVsExpected)}¢`
+        : `Sube ${Math.round(Math.abs(centsVsExpected))}¢`
       );
     } else {
       this.incorrectCount.update(c => c + 1);
