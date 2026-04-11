@@ -41,13 +41,21 @@
               <span class="stat-value text-accent">{{ accuracy() }}%</span>
               <span class="stat-label text-muted">Precisión</span>
             </div>
+            <div class="stat-item" *ngIf="gameMode() === 'hero'">
+              <span class="stat-value" style="color: var(--app-warning)">{{ heroScore() | number }}</span>
+              <span class="stat-label text-muted">Puntos</span>
+            </div>
+            <div class="stat-item" *ngIf="gameMode() === 'hero'">
+              <span class="stat-value" style="color: var(--app-accent)">{{ heroMaxCombo() }}x</span>
+              <span class="stat-label text-muted">Máx. Combo</span>
+            </div>
             <div class="stat-item">
               <span class="stat-value" style="color: var(--app-success)">{{ correctCount() }}</span>
               <span class="stat-label text-muted">Correctas</span>
             </div>
             <div class="stat-item">
               <span class="stat-value" style="color: var(--app-danger)">{{ incorrectCount() }}</span>
-              <span class="stat-label text-muted">Incorrectas</span>
+              <span class="stat-label text-muted">Falladas</span>
             </div>
           </div>
 
@@ -60,150 +68,177 @@
     </div>
 
     <!-- Estado: Práctica (idle, playing, paused) -->
-    <div class="practice-layout" *ngIf="practiceState() !== 'finished'">
+    <div *ngIf="practiceState() !== 'finished'">
 
-      <!-- Barra de progreso -->
-      <div class="progress-bar-section">
-        <div class="progress-info">
-          <span class="text-muted" style="font-size: 0.85rem">
-            {{ score.currentScore()?.title }}
-          </span>
-          <span class="text-muted" style="font-size: 0.85rem">
-            {{ currentIndex() }} / {{ notes().length }}
-          </span>
-        </div>
-        <p-progressBar [value]="progress()" [showValue]="false" styleClass="practice-progress"></p-progressBar>
+      <!-- Selector de modo (solo en idle) -->
+      <div class="mode-selector" *ngIf="practiceState() === 'idle'">
+        <button
+          class="mode-btn"
+          [class.mode-btn--active]="gameMode() === 'classic'"
+          (click)="setGameMode('classic')"
+        >
+          <i class="pi pi-list"></i>
+          <span>Clásico</span>
+        </button>
+        <button
+          class="mode-btn"
+          [class.mode-btn--active]="gameMode() === 'hero'"
+          (click)="setGameMode('hero')"
+        >
+          <i class="pi pi-play-circle"></i>
+          <span>Guitar Hero</span>
+        </button>
       </div>
 
-      <div class="practice-grid">
+      <!-- ══ MODO CLÁSICO ══ -->
+      <ng-container *ngIf="gameMode() === 'classic'">
 
-        <!-- Nota actual a tocar -->
-        <p-card styleClass="practice-card practice-card--target">
-          <ng-template pTemplate="header">
-            <div class="card-header-row">
-              <span class="card-header-label">Nota a tocar</span>
-              <p-badge
-                *ngIf="currentNote()?.isRest"
-                value="Silencio"
-                severity="secondary"
-              ></p-badge>
+        <div class="progress-bar-section">
+          <div class="progress-info">
+            <span class="text-muted" style="font-size: 0.85rem">{{ score.currentScore()?.title }}</span>
+            <span class="text-muted" style="font-size: 0.85rem">{{ currentIndex() }} / {{ notes().length }}</span>
+          </div>
+          <p-progressBar [value]="progress()" [showValue]="false" styleClass="practice-progress"></p-progressBar>
+        </div>
+
+        <div class="practice-grid">
+
+          <p-card styleClass="practice-card practice-card--target">
+            <ng-template pTemplate="header">
+              <div class="card-header-row">
+                <span class="card-header-label">Nota a tocar</span>
+                <p-badge *ngIf="currentNote()?.isRest" value="Silencio" severity="secondary"></p-badge>
+              </div>
+            </ng-template>
+            <div class="note-center">
+              <app-note-display [note]="currentNote()?.note ?? null" size="large" [showOctave]="true"></app-note-display>
             </div>
-          </ng-template>
-
-          <div class="note-center">
-            <app-note-display
-              [note]="currentNote()?.note ?? null"
-              size="large"
-              [showOctave]="true"
-            ></app-note-display>
-          </div>
-
-          <div class="note-duration text-muted" *ngIf="currentNote()">
-            Duración: {{ currentNote()!.duration === 1 ? 'Negra' : currentNote()!.duration === 0.5 ? 'Corchea' : currentNote()!.duration === 2 ? 'Blanca' : 'Redonda' }}
-          </div>
-        </p-card>
-
-        <!-- Nota detectada -->
-        <p-card styleClass="practice-card practice-card--detected">
-          <ng-template pTemplate="header">
-            <div class="card-header-row">
-              <span class="card-header-label">Tocando ahora</span>
+            <div class="note-duration text-muted" *ngIf="currentNote()">
+              Duración: {{ currentNote()!.duration === 1 ? 'Negra' : currentNote()!.duration === 0.5 ? 'Corchea' : currentNote()!.duration === 2 ? 'Blanca' : 'Redonda' }}
             </div>
-          </ng-template>
+          </p-card>
 
-          <div class="note-center">
-            <app-note-display
-              [note]="pitch.detectedNote()?.note ?? null"
-              size="large"
-              [showOctave]="true"
-            ></app-note-display>
+          <p-card styleClass="practice-card practice-card--detected">
+            <ng-template pTemplate="header">
+              <div class="card-header-row"><span class="card-header-label">Tocando ahora</span></div>
+            </ng-template>
+            <div class="note-center">
+              <app-note-display [note]="pitch.detectedNote()?.note ?? null" size="large" [showOctave]="true"></app-note-display>
+            </div>
+            <div class="volume-row" *ngIf="audio.isListening()">
+              <app-volume-meter [volume]="audio.volume()"></app-volume-meter>
+            </div>
+          </p-card>
+
+          <p-card styleClass="practice-card practice-card--feedback">
+            <ng-template pTemplate="header">
+              <div class="card-header-row"><span class="card-header-label">Resultado</span></div>
+            </ng-template>
+            <app-feedback-indicator [state]="feedback()" [subMessage]="feedbackSub()"></app-feedback-indicator>
+          </p-card>
+
+          <p-card styleClass="practice-card practice-card--controls">
+            <ng-template pTemplate="header">
+              <div class="card-header-row"><span class="card-header-label">Estadísticas</span></div>
+            </ng-template>
+            <div class="stats-row">
+              <div class="mini-stat">
+                <span class="mini-stat__value" style="color: var(--app-success)">{{ correctCount() }}</span>
+                <span class="mini-stat__label">✓ Correctas</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat__value" style="color: var(--app-danger)">{{ incorrectCount() }}</span>
+                <span class="mini-stat__label">✗ Incorrectas</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat__value text-accent">{{ accuracy() }}%</span>
+                <span class="mini-stat__label">Precisión</span>
+              </div>
+            </div>
+            <p-divider></p-divider>
+            <div class="control-buttons">
+              <p-button *ngIf="practiceState() === 'idle'"   label="Comenzar"  icon="pi pi-play"  severity="success" styleClass="w-full" (onClick)="startPractice()"></p-button>
+              <p-button *ngIf="practiceState() === 'playing'" label="Pausar"   icon="pi pi-pause" severity="warning" styleClass="w-full" (onClick)="pausePractice()"></p-button>
+              <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" severity="success" styleClass="w-full" (onClick)="pausePractice()"></p-button>
+              <p-button *ngIf="practiceState() !== 'idle'"   label="Detener"   icon="pi pi-stop"  severity="danger" [outlined]="true" styleClass="w-full" (onClick)="stopPractice()"></p-button>
+            </div>
+          </p-card>
+
+        </div>
+      </ng-container>
+
+      <!-- ══ MODO GUITAR HERO ══ -->
+      <ng-container *ngIf="gameMode() === 'hero'">
+
+        <!-- HUD -->
+        <div class="hero-hud">
+          <div class="hud-item">
+            <div class="hud-value">{{ heroScore() | number }}</div>
+            <div class="hud-label">PUNTOS</div>
           </div>
 
-          <div class="volume-row" *ngIf="audio.isListening()">
+          <div class="hud-center">
+            <div
+              class="hero-flash"
+              [class.hero-flash--perfect]="heroFlash() === 'perfect'"
+              [class.hero-flash--good]="heroFlash() === 'good'"
+              [class.hero-flash--miss]="heroFlash() === 'miss'"
+              [class.hero-flash--visible]="heroFlash() !== null"
+            >{{ flashLabel() }}</div>
+            <div class="hud-score-title text-muted">{{ score.currentScore()?.title }}</div>
+          </div>
+
+          <div class="hud-item hud-item--right">
+            <div class="hud-value combo-value" [class.combo-hot]="heroCombo() >= 4">{{ heroCombo() }}x</div>
+            <div class="hud-label">COMBO</div>
+          </div>
+        </div>
+
+        <!-- Highway -->
+        <div class="hero-highway">
+          <div
+            class="hero-lane"
+            *ngFor="let lane of heroLanes(); let laneIdx = index"
+            [style.--lane-color]="getLaneColor(lane)"
+          >
+            <!-- Track area (overflow hidden, notes fall here) -->
+            <div class="hero-track">
+              <ng-container *ngFor="let note of heroNotes(); trackBy: trackHeroNote">
+                <ng-container *ngIf="note.laneIndex === laneIdx">
+                  <div
+                    class="hero-note"
+                    [class.hero-note--falling]="note.state === 'falling'"
+                    [class.hero-note--hit]="note.state === 'hit'"
+                    [class.hero-note--missed]="note.state === 'missed'"
+                    [style.--fall-dur]="note.animDuration + 'ms'"
+                    [style.--anim-delay]="note.animDelay + 'ms'"
+                  >{{ note.noteName }}</div>
+                </ng-container>
+              </ng-container>
+            </div>
+
+            <!-- Hit zone -->
+            <div class="hero-hit-zone">
+              <div class="hero-hit-target">{{ lane }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer: volume + controls -->
+        <div class="hero-footer">
+          <div class="hero-volume" *ngIf="audio.isListening()">
             <app-volume-meter [volume]="audio.volume()"></app-volume-meter>
           </div>
-        </p-card>
-
-        <!-- Feedback -->
-        <p-card styleClass="practice-card practice-card--feedback">
-          <ng-template pTemplate="header">
-            <div class="card-header-row">
-              <span class="card-header-label">Resultado</span>
-            </div>
-          </ng-template>
-
-          <app-feedback-indicator
-            [state]="feedback()"
-            [subMessage]="feedbackSub()"
-          ></app-feedback-indicator>
-        </p-card>
-
-        <!-- Stats + controles -->
-        <p-card styleClass="practice-card practice-card--controls">
-          <ng-template pTemplate="header">
-            <div class="card-header-row">
-              <span class="card-header-label">Estadísticas</span>
-            </div>
-          </ng-template>
-
-          <div class="stats-row">
-            <div class="mini-stat">
-              <span class="mini-stat__value" style="color: var(--app-success)">{{ correctCount() }}</span>
-              <span class="mini-stat__label">✓ Correctas</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat__value" style="color: var(--app-danger)">{{ incorrectCount() }}</span>
-              <span class="mini-stat__label">✗ Incorrectas</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat__value text-accent">{{ accuracy() }}%</span>
-              <span class="mini-stat__label">Precisión</span>
-            </div>
+          <div class="hero-controls">
+            <p-button *ngIf="practiceState() === 'idle'"    label="¡Jugar!" icon="pi pi-play"  severity="success" (onClick)="startPractice()"></p-button>
+            <p-button *ngIf="practiceState() === 'playing'" label="Pausar"  icon="pi pi-pause" severity="warning" (onClick)="pausePractice()"></p-button>
+            <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" severity="success" (onClick)="pausePractice()"></p-button>
+            <p-button *ngIf="practiceState() !== 'idle'"    label="Detener" icon="pi pi-stop"  severity="danger" [outlined]="true" (onClick)="stopPractice()"></p-button>
           </div>
+        </div>
 
-          <p-divider></p-divider>
+      </ng-container>
 
-          <div class="control-buttons">
-            <p-button
-              *ngIf="practiceState() === 'idle'"
-              label="Comenzar"
-              icon="pi pi-play"
-              severity="success"
-              styleClass="w-full"
-              (onClick)="startPractice()"
-            ></p-button>
-
-            <p-button
-              *ngIf="practiceState() === 'playing'"
-              label="Pausar"
-              icon="pi pi-pause"
-              severity="warning"
-              styleClass="w-full"
-              (onClick)="pausePractice()"
-            ></p-button>
-
-            <p-button
-              *ngIf="practiceState() === 'paused'"
-              label="Continuar"
-              icon="pi pi-play"
-              severity="success"
-              styleClass="w-full"
-              (onClick)="pausePractice()"
-            ></p-button>
-
-            <p-button
-              *ngIf="practiceState() !== 'idle'"
-              label="Detener"
-              icon="pi pi-stop"
-              severity="danger"
-              [outlined]="true"
-              styleClass="w-full"
-              (onClick)="stopPractice()"
-            ></p-button>
-          </div>
-        </p-card>
-
-      </div>
     </div>
   </ng-container>
 </div>
