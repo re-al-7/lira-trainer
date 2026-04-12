@@ -1,14 +1,38 @@
-import { Injectable, signal, computed, effect } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { AudioService } from './audio.service';
 import { DetectedNote, Note, ALL_NOTES_NAMES_ES, ALL_NOTES_NAMES_EN } from '../models/note.model';
+
+/** Forma del JSON en assets/config/lyre-keys.json */
+interface LyreKeyConfig {
+  key: number;
+  name: string;
+  nameEn: string;
+  octave: number;
+  midi: number;
+  frequency: number;
+  accidental: null | 'sharp' | 'flat';
+  rangeMin: number;
+  rangeMax: number;
+  enabled: boolean;
+  comment?: string;
+}
+
+interface LyreConfig {
+  name: string;
+  description: string;
+  tuning: number;
+  version: string;
+  keys: LyreKeyConfig[];
+}
 
 /**
  * PitchDetectionService
  * Usa el algoritmo McLeod Pitch Method (MPM) para detectar la frecuencia
  * fundamental del audio capturado por AudioService.
  *
- * IMPORTANTE: Pitchy se importa dinámicamente para compatibilidad con
- * el bundle de Angular. Instalar: npm install pitchy
+ * La clasificación de frecuencia → nota se realiza contra el mapa de rangos
+ * definido en assets/config/lyre-keys.json. Edita ese archivo para ajustar
+ * las ventanas de detección de cada tecla sin tocar código TypeScript.
  */
 @Injectable({ providedIn: 'root' })
 export class PitchDetectionService {
@@ -20,10 +44,7 @@ export class PitchDetectionService {
   /** Umbral mínimo de claridad para considerar válida la detección */
   readonly clarityThreshold = signal(0.85);
 
-  /** Buffer de suavizado: evita flickering mostrando la nota más frecuente
-   *  Lira = instrumento percusivo de decaimiento rápido.
-   *  5 muestras × 60ms = 300ms máximo para registrar (antes era 12 × 80ms = 960ms)
-   */
+  /** Buffer de suavizado: evita flickering mostrando la nota más frecuente */
   private smoothingBuffer: string[] = [];
   private readonly SMOOTHING_SIZE = 5;
 
@@ -34,17 +55,25 @@ export class PitchDetectionService {
 
   // ── Internos ──────────────────────────────────────────────────
   private pitchyModule: any = null;
-  private pitchDetector: any = null; // cacheado — no recrear cada 60ms
+  private pitchDetector: any = null;
   private intervalId: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private audioService: AudioService) {}
+  /** Teclas activas cargadas desde lyre-keys.json, ordenadas por rangeMin */
+  private lyreKeys: LyreKeyConfig[] = [];
+
+  /** Límites del rango válido, derivados del JSON (primer y último rangeMin/Max) */
+  private freqMin = 480;
+  private freqMax = 2320;
+
+  constructor(private audioService: AudioService) {
+    this._loadLyreConfig();
+  }
 
   // ── API Pública ───────────────────────────────────────────────
 
   async startDetection(): Promise<void> {
     if (this.isDetecting()) return;
 
-    // Carga dinámica de Pitchy
     if (!this.pitchyModule) {
       try {
         this.pitchyModule = await import('pitchy');
@@ -57,12 +86,10 @@ export class PitchDetectionService {
     this.isDetecting.set(true);
     this.smoothingBuffer = [];
 
-    // Cachear detector para no crearlo en cada ciclo de detección
     this.pitchDetector = this.pitchyModule.PitchDetector.forFloat32Array(
       this.audioService.pcmBuffer.length
     );
 
-    // Detectar cada 60ms (~16 veces/seg) — más responsivo para notas cortas de lira
     this.intervalId = setInterval(() => this._detect(), 60);
   }
 
@@ -84,6 +111,31 @@ export class PitchDetectionService {
 
   // ── Internos ──────────────────────────────────────────────────
 
+  /** Carga lyre-keys.json y construye la tabla de rangos */
+  private _loadLyreConfig(): void {
+    fetch('assets/config/lyre-keys.json')
+      .then(r => r.json())
+      .then((config: LyreConfig) => {
+        this.lyreKeys = config.keys
+          .filter(k => k.enabled)
+          .sort((a, b) => a.rangeMin - b.rangeMin);
+
+        if (this.lyreKeys.length > 0) {
+          this.freqMin = this.lyreKeys[0].rangeMin;
+          this.freqMax = this.lyreKeys[this.lyreKeys.length - 1].rangeMax;
+        }
+
+        console.log(
+          `[PitchDetection] Config cargada: "${config.name}" — ` +
+          `${this.lyreKeys.length} teclas activas ` +
+          `(${this.freqMin.toFixed(0)}–${this.freqMax.toFixed(0)} Hz)`
+        );
+      })
+      .catch(() => {
+        console.warn('[PitchDetection] No se pudo cargar lyre-keys.json. Usando cálculo MIDI.');
+      });
+  }
+
   private _detect(): void {
     if (!this.audioService.isListening() || !this.pitchDetector) return;
 
@@ -93,38 +145,22 @@ export class PitchDetectionService {
     try {
       const [rawFrequency, clarity] = this.pitchDetector.findPitch(buffer, sampleRate);
 
-      // Rango de lira de 26 teclas: Do5 (523 Hz) a Do#7 (2217 Hz)
-      // Piso en 480 Hz para tolerar notas levemente desafinadas abajo
-      if (clarity < this.clarityThreshold() || rawFrequency < 480 || rawFrequency > 2320) {
-        if (this.smoothingBuffer.length > 0) {
-          this.smoothingBuffer.shift();
-        }
-        if (this.smoothingBuffer.length === 0 && !this.lastNote) {
-          this.detectedNote.set(null);
-        }
+      if (clarity < this.clarityThreshold() || rawFrequency < this.freqMin || rawFrequency > this.freqMax) {
+        if (this.smoothingBuffer.length > 0) this.smoothingBuffer.shift();
+        if (this.smoothingBuffer.length === 0 && !this.lastNote) this.detectedNote.set(null);
         return;
       }
 
-      // ── Corrección de octava para notas bajas ──────────────────
-      // Las barras metálicas de la lira son inarmónicas. Pitchy a veces detecta
-      // el 2° armónico (≈2× fundamental) en vez del fundamental, especialmente
-      // para Do5-Re5 donde ese armónico cae en 1040-1174 Hz con alta claridad.
-      // Si la frecuencia detectada es exactamente el doble de una nota válida
-      // del rango bajo de la lira (480-700 Hz), preferimos el fundamental.
       const frequency = this._correctOctaveError(rawFrequency);
-
       const note = this._frequencyToNote(frequency);
       const cents = this._getCents(frequency, note.frequency);
 
-      // Suavizado: añadir al buffer y tomar la nota más frecuente
       const noteKey = `${note.name}${note.octave}`;
       this.smoothingBuffer.push(noteKey);
-      if (this.smoothingBuffer.length > this.SMOOTHING_SIZE) {
-        this.smoothingBuffer.shift();
-      }
+      if (this.smoothingBuffer.length > this.SMOOTHING_SIZE) this.smoothingBuffer.shift();
 
       const dominantKey = this._mostFrequent(this.smoothingBuffer);
-      if (dominantKey !== noteKey) return; // No es la nota dominante aún
+      if (dominantKey !== noteKey) return;
 
       const detectedNote: DetectedNote = {
         note,
@@ -134,64 +170,47 @@ export class PitchDetectionService {
         timestamp: Date.now()
       };
 
-      // Guardar la nota y actualizar inmediatamente
       this.lastNote = detectedNote;
       this.detectedNote.set(detectedNote);
 
-      // Reiniciar el timeout de persistencia cada vez que detectamos la misma nota
-      if (this.noteHoldTimeout !== null) {
-        clearTimeout(this.noteHoldTimeout);
-      }
+      if (this.noteHoldTimeout !== null) clearTimeout(this.noteHoldTimeout);
 
-      // Programar limpieza de la nota después del período de hold
       this.noteHoldTimeout = setTimeout(() => {
-        // Solo limpiar si sigue siendo la misma nota (no ha llegado una nueva)
         if (this.lastNote === detectedNote) {
           this.detectedNote.set(null);
           this.lastNote = null;
         }
       }, this.NOTE_HOLD_DURATION_MS);
 
-    } catch (err) {
+    } catch {
       // Silenciar errores de buffer — ocurren normalmente al inicio
     }
   }
 
   /**
-   * Corrige errores de octava comunes en liras de barra metálica.
-   *
-   * Cuando Pitchy detecta 2× el fundamental (p.ej. Do6 en vez de Do5),
-   * la mitad de la frecuencia cae en el rango bajo válido de la lira
-   * (480–700 Hz). En ese caso devolvemos la mitad como frecuencia correcta.
-   *
-   * Solo corregimos si la mitad cae en la zona baja (evita corregir notas
-   * del rango medio-alto que sí son correctas).
-   */
-  private _correctOctaveError(frequency: number): number {
-    const half = frequency / 2;
-    // Zona baja de la lira de 26 teclas: Do5(523)–Re5(587) ± margen
-    if (half >= 480 && half <= 650) {
-      // Verificar que la media cae más cerca de una nota MIDI entera
-      // que la frecuencia original (ambas son válidas, preferimos la baja)
-      const midiOrig = 69 + 12 * Math.log2(frequency / 440);
-      const midiHalf = 69 + 12 * Math.log2(half / 440);
-      const centsOrig = Math.abs((midiOrig - Math.round(midiOrig)) * 100);
-      const centsHalf = Math.abs((midiHalf - Math.round(midiHalf)) * 100);
-      // Si la mitad es igual o más afinada que el valor doble, preferirla
-      if (centsHalf <= centsOrig + 15) return half;
-    }
-    return frequency;
-  }
-
-  /**
-   * Convierte frecuencia Hz a objeto Note usando la fórmula MIDI.
-   * MIDI = 69 + 12 * log2(freq / 440)
+   * Convierte frecuencia Hz a Note usando el mapa de rangos del JSON.
+   * Si ninguna tecla coincide (config no cargada o fuera de rango),
+   * cae al cálculo MIDI estándar como respaldo.
    */
   private _frequencyToNote(frequency: number): Note {
+    if (this.lyreKeys.length > 0) {
+      const key = this.lyreKeys.find(k => frequency >= k.rangeMin && frequency < k.rangeMax);
+      if (key) {
+        return {
+          name: key.name,
+          nameEn: key.nameEn,
+          octave: key.octave,
+          frequency: key.frequency,
+          midi: key.midi,
+          accidental: key.accidental
+        };
+      }
+    }
+
+    // Fallback: cálculo MIDI estándar
     const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
     const octave = Math.floor(midi / 12) - 1;
     const noteIndex = midi % 12;
-
     return {
       name: ALL_NOTES_NAMES_ES[noteIndex],
       nameEn: ALL_NOTES_NAMES_EN[noteIndex],
@@ -203,10 +222,22 @@ export class PitchDetectionService {
   }
 
   /**
-   * Calcula desviación en cents entre la frecuencia detectada
-   * y la frecuencia ideal de la nota.
-   * 100 cents = 1 semitono. Rango: -50 a +50.
+   * Corrige errores de octava comunes en liras de barra metálica.
+   * Si Pitchy detecta el 2° armónico (~2× fundamental) y la mitad cae
+   * en el rango bajo válido, se prefiere el fundamental.
    */
+  private _correctOctaveError(frequency: number): number {
+    const half = frequency / 2;
+    if (half >= this.freqMin && half <= 650) {
+      const midiOrig = 69 + 12 * Math.log2(frequency / 440);
+      const midiHalf = 69 + 12 * Math.log2(half / 440);
+      const centsOrig = Math.abs((midiOrig - Math.round(midiOrig)) * 100);
+      const centsHalf = Math.abs((midiHalf - Math.round(midiHalf)) * 100);
+      if (centsHalf <= centsOrig + 15) return half;
+    }
+    return frequency;
+  }
+
   private _getCents(detectedFreq: number, idealFreq: number): number {
     return Math.round(1200 * Math.log2(detectedFreq / idealFreq));
   }
@@ -217,10 +248,7 @@ export class PitchDetectionService {
     let result = arr[0];
     for (const item of arr) {
       counts[item] = (counts[item] ?? 0) + 1;
-      if (counts[item] > max) {
-        max = counts[item];
-        result = item;
-      }
+      if (counts[item] > max) { max = counts[item]; result = item; }
     }
     return result;
   }
