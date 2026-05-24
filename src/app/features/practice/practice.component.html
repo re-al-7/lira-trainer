@@ -75,6 +75,19 @@
         <p-progressBar [value]="progress()" [showValue]="false" styleClass="practice-progress"></p-progressBar>
       </div>
 
+      <!-- Lira gráfica -->
+      <p-card styleClass="practice-card-lira" class="lira-card-row">
+        <ng-template pTemplate="header">
+          <div class="card-header-row">
+            <span class="card-header-label">Lira</span>
+          </div>
+        </ng-template>
+        <app-lira-display
+          [targetNote]="currentNote()?.isRest ? null : (currentNote()?.note ?? null)"
+          [activeNote]="pitch.detectedNote()?.note ?? null"
+        ></app-lira-display>
+      </p-card>
+
       <div class="practice-grid">
 
         <!-- Nota actual a tocar -->

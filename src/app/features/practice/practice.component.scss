@@ -132,6 +132,15 @@
   }
 }
 
+// ── Lira card ───────────────────────────────────────────────────
+.lira-card-row {
+  margin-bottom: 1.25rem;
+
+  ::ng-deep .practice-card-lira {
+    .p-card-body { padding: 1rem 1.25rem; }
+  }
+}
+
 // ── Grid de práctica ────────────────────────────────────────────
 .practice-grid {
   display: grid;

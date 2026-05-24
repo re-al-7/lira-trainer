@@ -110,24 +110,18 @@
       </div>
     </p-card>
 
-    <!-- Referencia: notas de la lira -->
+    <!-- Referencia gráfica: teclado de la lira -->
     <p-card styleClass="tuner-card tuner-card--reference">
       <ng-template pTemplate="header">
         <div class="card-header-row">
-          <span class="card-header-label">Notas de la Lira</span>
-          <span class="text-muted" style="font-size: 0.75rem">Do5 - Re7 (27 teclas)</span>
+          <span class="card-header-label">Lira</span>
+          <span class="text-muted" style="font-size: 0.75rem">Do5 – Re7 · 16 teclas diatónicas</span>
         </div>
       </ng-template>
 
-      <div class="note-reference-grid">
-        <div
-          class="note-ref-item"
-          *ngFor="let n of lyreNotes"
-          [class.note-ref-item--active]="isActiveNote(n)"
-        >
-          {{ n }}
-        </div>
-      </div>
+      <app-lira-display
+        [activeNote]="pitch.detectedNote()?.note ?? null"
+      ></app-lira-display>
     </p-card>
 
   </div>

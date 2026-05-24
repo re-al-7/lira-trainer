@@ -10,6 +10,7 @@ import { ScoreService } from '../../core/services/score.service';
 import { FeedbackIndicatorComponent, FeedbackState } from '../../shared/components/feedback-indicator/feedback-indicator.component';
 import { NoteDisplayComponent } from '../../shared/components/note-display/note-display.component';
 import { VolumeMeterComponent } from '../../shared/components/volume-meter/volume-meter.component';
+import { LiraDisplayComponent } from '../../shared/components/lira-display/lira-display.component';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -26,7 +27,7 @@ type PracticeState = 'idle' | 'playing' | 'paused' | 'finished';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, RouterModule,
-    FeedbackIndicatorComponent, NoteDisplayComponent, VolumeMeterComponent,
+    FeedbackIndicatorComponent, NoteDisplayComponent, VolumeMeterComponent, LiraDisplayComponent,
     CardModule, ButtonModule, ProgressBarModule, TagModule, BadgeModule, DividerModule,
   ],
   templateUrl: './practice.component.html',
