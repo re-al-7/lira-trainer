@@ -1,0 +1,91 @@
+.lira-wrap {
+  width: 100%;
+}
+
+.lira-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+// ── Bars ────────────────────────────────────────────────────────
+.ld-bar {
+  fill: var(--app-surface-2);
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 1;
+  transition: fill 0.15s ease, filter 0.15s ease;
+
+  &--active {
+    fill: var(--app-accent);
+    filter: url(#ld-glow-a);
+  }
+
+  &--target {
+    fill: var(--app-success);
+    filter: url(#ld-glow-t);
+  }
+
+  &--both {
+    fill: var(--app-warning);
+    filter: url(#ld-glow-a);
+  }
+}
+
+// ── Note labels ─────────────────────────────────────────────────
+.ld-label {
+  font-family: var(--app-font-body), sans-serif;
+  font-size: 9px;
+  fill: var(--app-text-muted);
+  transition: fill 0.15s ease;
+
+  &--active {
+    fill: var(--app-accent);
+    font-weight: 700;
+  }
+
+  &--target {
+    fill: var(--app-success);
+    font-weight: 700;
+  }
+}
+
+.ld-oct {
+  font-family: var(--app-font-body), sans-serif;
+  font-size: 7.5px;
+  fill: rgba(122, 122, 154, 0.5);
+}
+
+.ld-oct-group {
+  font-family: var(--app-font-body), sans-serif;
+  font-size: 8px;
+  fill: rgba(122, 122, 154, 0.4);
+  letter-spacing: 0.02em;
+}
+
+// ── Legend ──────────────────────────────────────────────────────
+.ld-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    color: var(--app-text-muted);
+  }
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+
+    &--active { background: var(--app-accent); }
+    &--target { background: var(--app-success); }
+    &--both   { background: var(--app-warning); }
+  }
+}

@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ScoreService } from '../../core/services/score.service';
+import { LiraDisplayComponent } from '../../shared/components/lira-display/lira-display.component';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { FileUploadModule } from 'primeng/fileupload';
@@ -19,6 +20,7 @@ import { RouterModule } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, FormsModule, RouterModule,
+    LiraDisplayComponent,
     CardModule, ButtonModule, FileUploadModule, ListboxModule,
     TagModule, ProgressSpinnerModule,
   ],

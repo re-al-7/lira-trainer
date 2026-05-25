@@ -90,8 +90,41 @@
         </button>
       </div>
 
-      <!-- ══ MODO CLÁSICO ══ -->
-      <ng-container *ngIf="gameMode() === 'classic'">
+      <!-- Lira gráfica -->
+      <p-card styleClass="practice-card-lira" class="lira-card-row">
+        <ng-template pTemplate="header">
+          <div class="card-header-row">
+            <span class="card-header-label">Lira</span>
+          </div>
+        </ng-template>
+        <app-lira-display
+          [targetNote]="currentNote()?.isRest ? null : (currentNote()?.note ?? null)"
+          [activeNote]="pitch.detectedNote()?.note ?? null"
+        ></app-lira-display>
+      </p-card>
+
+      <div class="practice-grid">
+
+        <!-- Nota actual a tocar -->
+        <p-card styleClass="practice-card practice-card--target">
+          <ng-template pTemplate="header">
+            <div class="card-header-row">
+              <span class="card-header-label">Nota a tocar</span>
+              <p-badge
+                *ngIf="currentNote()?.isRest"
+                value="Silencio"
+                severity="secondary"
+              ></p-badge>
+            </div>
+          </ng-template>
+
+          <div class="note-center">
+            <app-note-display
+              [note]="currentNote()?.note ?? null"
+              size="large"
+              [showOctave]="true"
+            ></app-note-display>
+          </div>
 
         <div class="progress-bar-section">
           <div class="progress-info">
