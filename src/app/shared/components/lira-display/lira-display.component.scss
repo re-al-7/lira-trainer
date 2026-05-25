@@ -8,61 +8,70 @@
   display: block;
 }
 
-// ── Bars ────────────────────────────────────────────────────────
+// ── Barras naturales (interactivas) ─────────────────────────────
 .ld-bar {
-  fill: var(--app-surface-2);
-  stroke: rgba(255, 255, 255, 0.1);
-  stroke-width: 1;
-  transition: fill 0.15s ease, filter 0.15s ease;
+  fill: url(#ld-metal-nat);
+  stroke: rgba(255, 255, 255, 0.10);
+  stroke-width: 0.5;
+  transition: fill 0.12s ease, filter 0.12s ease;
 
   &--active {
     fill: var(--app-accent);
     filter: url(#ld-glow-a);
+    stroke: rgba(255, 255, 255, 0.28);
   }
 
   &--target {
     fill: var(--app-success);
     filter: url(#ld-glow-t);
+    stroke: rgba(255, 255, 255, 0.28);
   }
 
   &--both {
     fill: var(--app-warning);
     filter: url(#ld-glow-a);
+    stroke: rgba(255, 255, 255, 0.28);
   }
 }
 
-// ── Note labels ─────────────────────────────────────────────────
+// ── Barras cromáticas (decorativas, como teclas negras) ─────────
+.ld-bar-acc {
+  fill: url(#ld-metal-acc);
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 0.5;
+}
+
+// ── Agujeros de montaje ──────────────────────────────────────────
+.ld-hole {
+  fill: rgba(0, 0, 0, 0.58);
+  stroke: rgba(255, 255, 255, 0.10);
+  stroke-width: 0.5;
+  transition: fill 0.12s ease;
+
+  &--lit {
+    fill: rgba(0, 0, 0, 0.80);
+    stroke: rgba(255, 255, 255, 0.22);
+  }
+}
+
+// ── Etiquetas de nota ────────────────────────────────────────────
 .ld-label {
   font-family: var(--app-font-body), sans-serif;
   font-size: 9px;
   fill: var(--app-text-muted);
-  transition: fill 0.15s ease;
+  transition: fill 0.12s ease;
 
-  &--active {
-    fill: var(--app-accent);
-    font-weight: 700;
-  }
-
-  &--target {
-    fill: var(--app-success);
-    font-weight: 700;
-  }
+  &--active { fill: var(--app-accent);  font-weight: 700; }
+  &--target { fill: var(--app-success); font-weight: 700; }
 }
 
 .ld-oct {
   font-family: var(--app-font-body), sans-serif;
   font-size: 7.5px;
-  fill: rgba(122, 122, 154, 0.5);
+  fill: rgba(122, 122, 154, 0.50);
 }
 
-.ld-oct-group {
-  font-family: var(--app-font-body), sans-serif;
-  font-size: 8px;
-  fill: rgba(122, 122, 154, 0.4);
-  letter-spacing: 0.02em;
-}
-
-// ── Legend ──────────────────────────────────────────────────────
+// ── Leyenda ──────────────────────────────────────────────────────
 .ld-legend {
   display: flex;
   justify-content: center;
