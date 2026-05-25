@@ -145,6 +145,24 @@ export class PitchDetectionService {
     try {
       const [rawFrequency, clarity] = this.pitchDetector.findPitch(buffer, sampleRate);
 
+      // ── DEBUG ──────────────────────────────────────────────────
+      // Loguea TODA frecuencia con claridad mínima (0.5), incluso las
+      // que quedan fuera del rango de la lira, para ayudar a calibrar.
+      if (clarity >= 0.5) {
+        const inRange = rawFrequency >= this.freqMin && rawFrequency <= this.freqMax;
+        const corrected = inRange ? this._correctOctaveError(rawFrequency) : rawFrequency;
+        const matchedKey = this.lyreKeys.find(k => corrected >= k.rangeMin && corrected < k.rangeMax);
+        console.log(
+          `[DEBUG] raw=${rawFrequency.toFixed(2)} Hz` +
+          (corrected !== rawFrequency ? ` → corr=${corrected.toFixed(2)} Hz` : '') +
+          ` | clarity=${clarity.toFixed(3)}` +
+          (inRange
+            ? ` | ${matchedKey ? `✅ ${matchedKey.name}${matchedKey.octave} (key ${matchedKey.key})` : '⚠️ sin tecla'}`
+            : ` | 🚫 fuera de rango (${this.freqMin.toFixed(0)}–${this.freqMax.toFixed(0)} Hz)`)
+        );
+      }
+      // ── FIN DEBUG ──────────────────────────────────────────────
+
       if (clarity < this.clarityThreshold() || rawFrequency < this.freqMin || rawFrequency > this.freqMax) {
         if (this.smoothingBuffer.length > 0) this.smoothingBuffer.shift();
         if (this.smoothingBuffer.length === 0 && !this.lastNote) this.detectedNote.set(null);
