@@ -1,0 +1,190 @@
+{
+  "name": "Lira 26 teclas",
+  "description": "Mapa de rangos de frecuencia por tecla. Edita rangeMin/rangeMax para ajustar la ventana de detección de cada nota.",
+  "tuning": 440,
+  "version": "1.0",
+  "keys": [
+    {
+      "key": 1,
+      "name": "Do",   "nameEn": "C",   "octave": 5, "midi": 72,
+      "frequency": 523.25, "accidental": null,
+      "rangeMin": 480.00, "rangeMax": 538.81,
+      "enabled": true, "comment": "Nota más baja. Ampliar rangeMin si Pitchy detecta el armónico (261 Hz → 523 Hz)"
+    },
+    {
+      "key": 2,
+      "name": "Do#",  "nameEn": "C#",  "octave": 5, "midi": 73,
+      "frequency": 554.37, "accidental": "sharp",
+      "rangeMin": 538.81, "rangeMax": 570.85,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 3,
+      "name": "Re",   "nameEn": "D",   "octave": 5, "midi": 74,
+      "frequency": 587.33, "accidental": null,
+      "rangeMin": 570.85, "rangeMax": 604.79,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 4,
+      "name": "Re#",  "nameEn": "D#",  "octave": 5, "midi": 75,
+      "frequency": 622.25, "accidental": "sharp",
+      "rangeMin": 604.79, "rangeMax": 640.75,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 5,
+      "name": "Mi",   "nameEn": "E",   "octave": 5, "midi": 76,
+      "frequency": 659.25, "accidental": null,
+      "rangeMin": 640.75, "rangeMax": 678.86,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 6,
+      "name": "Fa",   "nameEn": "F",   "octave": 5, "midi": 77,
+      "frequency": 698.46, "accidental": null,
+      "rangeMin": 678.86, "rangeMax": 719.23,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 7,
+      "name": "Fa#",  "nameEn": "F#",  "octave": 5, "midi": 78,
+      "frequency": 739.99, "accidental": "sharp",
+      "rangeMin": 719.23, "rangeMax": 761.99,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 8,
+      "name": "Sol",  "nameEn": "G",   "octave": 5, "midi": 79,
+      "frequency": 783.99, "accidental": null,
+      "rangeMin": 761.99, "rangeMax": 807.30,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 9,
+      "name": "Sol#", "nameEn": "G#",  "octave": 5, "midi": 80,
+      "frequency": 830.61, "accidental": "sharp",
+      "rangeMin": 807.30, "rangeMax": 855.31,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 10,
+      "name": "La",   "nameEn": "A",   "octave": 5, "midi": 81,
+      "frequency": 880.00, "accidental": null,
+      "rangeMin": 855.31, "rangeMax": 906.17,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 11,
+      "name": "La#",  "nameEn": "A#",  "octave": 5, "midi": 82,
+      "frequency": 932.33, "accidental": "sharp",
+      "rangeMin": 906.17, "rangeMax": 960.05,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 12,
+      "name": "Si",   "nameEn": "B",   "octave": 5, "midi": 83,
+      "frequency": 987.77, "accidental": null,
+      "rangeMin": 960.05, "rangeMax": 1017.14,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 13,
+      "name": "Do",   "nameEn": "C",   "octave": 6, "midi": 84,
+      "frequency": 1046.50, "accidental": null,
+      "rangeMin": 1017.14, "rangeMax": 1077.62,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 14,
+      "name": "Do#",  "nameEn": "C#",  "octave": 6, "midi": 85,
+      "frequency": 1108.73, "accidental": "sharp",
+      "rangeMin": 1077.62, "rangeMax": 1141.70,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 15,
+      "name": "Re",   "nameEn": "D",   "octave": 6, "midi": 86,
+      "frequency": 1174.66, "accidental": null,
+      "rangeMin": 1141.70, "rangeMax": 1209.59,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 16,
+      "name": "Re#",  "nameEn": "D#",  "octave": 6, "midi": 87,
+      "frequency": 1244.51, "accidental": "sharp",
+      "rangeMin": 1209.59, "rangeMax": 1281.51,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 17,
+      "name": "Mi",   "nameEn": "E",   "octave": 6, "midi": 88,
+      "frequency": 1318.51, "accidental": null,
+      "rangeMin": 1281.51, "rangeMax": 1357.71,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 18,
+      "name": "Fa",   "nameEn": "F",   "octave": 6, "midi": 89,
+      "frequency": 1396.91, "accidental": null,
+      "rangeMin": 1357.71, "rangeMax": 1438.45,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 19,
+      "name": "Fa#",  "nameEn": "F#",  "octave": 6, "midi": 90,
+      "frequency": 1479.98, "accidental": "sharp",
+      "rangeMin": 1438.45, "rangeMax": 1523.98,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 20,
+      "name": "Sol",  "nameEn": "G",   "octave": 6, "midi": 91,
+      "frequency": 1567.98, "accidental": null,
+      "rangeMin": 1523.98, "rangeMax": 1614.60,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 21,
+      "name": "Sol#", "nameEn": "G#",  "octave": 6, "midi": 92,
+      "frequency": 1661.22, "accidental": "sharp",
+      "rangeMin": 1614.60, "rangeMax": 1710.61,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 22,
+      "name": "La",   "nameEn": "A",   "octave": 6, "midi": 93,
+      "frequency": 1760.00, "accidental": null,
+      "rangeMin": 1710.61, "rangeMax": 1812.33,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 23,
+      "name": "La#",  "nameEn": "A#",  "octave": 6, "midi": 94,
+      "frequency": 1864.66, "accidental": "sharp",
+      "rangeMin": 1812.33, "rangeMax": 1920.10,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 24,
+      "name": "Si",   "nameEn": "B",   "octave": 6, "midi": 95,
+      "frequency": 1975.53, "accidental": null,
+      "rangeMin": 1920.10, "rangeMax": 2034.27,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 25,
+      "name": "Do",   "nameEn": "C",   "octave": 7, "midi": 96,
+      "frequency": 2093.00, "accidental": null,
+      "rangeMin": 2034.27, "rangeMax": 2155.23,
+      "enabled": true, "comment": ""
+    },
+    {
+      "key": 26,
+      "name": "Do#",  "nameEn": "C#",  "octave": 7, "midi": 97,
+      "frequency": 2217.46, "accidental": "sharp",
+      "rangeMin": 2155.23, "rangeMax": 2320.00,
+      "enabled": true, "comment": "Nota más alta. Ampliar rangeMax si la detección cae fuera."
+    }
+  ]
+}
