@@ -2,23 +2,11 @@ import { Injectable, NgZone, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { AudioService } from './audio.service';
 import { Strike, StrikeDetector } from '../audio/strike-detector';
-import { DetectedNote, LYRE_NOTES, Note, noteFromMidi } from '../models/note.model';
+import { CalibrationService } from './calibration.service';
+import { DetectedNote, Note } from '../models/note.model';
+import { LyreKeyConfig, calibrateKeys, defaultLyreKeys } from '../models/lyre-key.model';
 
 /** Forma del JSON en assets/config/lyre-keys.json */
-interface LyreKeyConfig {
-  key: number;
-  name: string;
-  nameEn: string;
-  octave: number;
-  midi: number;
-  frequency: number;
-  accidental: null | 'sharp' | 'flat';
-  rangeMin: number;
-  rangeMax: number;
-  enabled: boolean;
-  comment?: string;
-}
-
 interface LyreConfig {
   name: string;
   description: string;
@@ -39,9 +27,8 @@ const SUSTAIN_INTERVAL_MS = 100;
  * - `strikes$` emite una vez por golpe: es lo que debe usar la práctica.
  * - `detectedNote` es la última nota mientras resuena: sirve para mostrarla.
  *
- * La clasificación de frecuencia → nota se realiza contra el mapa de rangos
- * definido en assets/config/lyre-keys.json. Edita ese archivo para ajustar
- * las ventanas de detección de cada tecla sin tocar código TypeScript.
+ * La clasificación de frecuencia → nota parte del mapa de rangos definido en
+ * assets/config/lyre-keys.json y se ajusta con la calibración, si la hay.
  */
 @Injectable({ providedIn: 'root' })
 export class PitchDetectionService {
@@ -53,34 +40,47 @@ export class PitchDetectionService {
   private readonly _strikes = new Subject<DetectedNote>();
   readonly strikes$ = this._strikes.asObservable();
 
+  private readonly _rawStrikes = new Subject<Strike>();
+  /** Todos los golpes, aunque no correspondan a ninguna tecla. Para calibrar. */
+  readonly rawStrikes$ = this._rawStrikes.asObservable();
+
   // ── Internos ──────────────────────────────────────────────────
   private detector: StrikeDetector | null = null;
   private lastSustainCheck = 0;
 
-  /** Teclas activas cargadas desde lyre-keys.json, ordenadas por rangeMin */
+  private keysRequest: Promise<LyreKeyConfig[]> | null = null;
+  /** Teclas activas, con los rangos ajustados a la calibración */
   private lyreKeys: LyreKeyConfig[] = [];
-  private readonly configLoaded: Promise<void>;
 
-  constructor(private audioService: AudioService, private zone: NgZone) {
-    this.configLoaded = this._loadLyreConfig();
-  }
+  constructor(
+    private audioService: AudioService,
+    private calibration: CalibrationService,
+    private zone: NgZone,
+  ) {}
 
   // ── API Pública ───────────────────────────────────────────────
 
-  async startDetection(): Promise<void> {
+  /** Teclas activas, de grave a aguda, con la afinación estándar. Se leen una sola vez. */
+  getKeys(): Promise<LyreKeyConfig[]> {
+    this.keysRequest ??= this._loadLyreConfig();
+    return this.keysRequest;
+  }
+
+  /** @param margin Semitonos que se escuchan más allá de las teclas extremas */
+  async startDetection(margin = 0): Promise<void> {
     if (this.isDetecting()) return;
     this.isDetecting.set(true);
 
-    await this.configLoaded;
+    const keys = await this.getKeys();
     // Se pudo detener mientras cargaba la configuración
     if (!this.isDetecting()) return;
 
-    const quarterTone = Math.pow(2, 1 / 24);
+    this.lyreKeys = calibrateKeys(keys, this.calibration.calibration()?.frequencies ?? {});
+    const marginRatio = Math.pow(2, margin / 12);
     this.detector = new StrikeDetector({
       sampleRate: this.audioService.sampleRate,
-      freqMin: this.lyreKeys[0]?.rangeMin ?? LYRE_NOTES[0].frequency / quarterTone,
-      freqMax: this.lyreKeys[this.lyreKeys.length - 1]?.rangeMax
-        ?? LYRE_NOTES[LYRE_NOTES.length - 1].frequency * quarterTone,
+      freqMin: this.lyreKeys[0].rangeMin / marginRatio,
+      freqMax: this.lyreKeys[this.lyreKeys.length - 1].rangeMax * marginRatio,
     });
     this.audioService.onSamples = samples => this._process(samples);
   }
@@ -94,17 +94,20 @@ export class PitchDetectionService {
 
   // ── Internos ──────────────────────────────────────────────────
 
-  /** Carga lyre-keys.json y construye la tabla de rangos */
-  private async _loadLyreConfig(): Promise<void> {
+  /** Lee las teclas activas de lyre-keys.json */
+  private async _loadLyreConfig(): Promise<LyreKeyConfig[]> {
     try {
       const response = await fetch('assets/config/lyre-keys.json');
       const config: LyreConfig = await response.json();
-      this.lyreKeys = config.keys
+      const keys = config.keys
         .filter(k => k.enabled)
-        .sort((a, b) => a.rangeMin - b.rangeMin);
+        .sort((a, b) => a.midi - b.midi);
+      if (keys.length > 0) return keys;
     } catch {
-      console.warn('[PitchDetection] No se pudo cargar lyre-keys.json. Usando cálculo MIDI.');
+      // Se resuelve abajo
     }
+    console.warn('[PitchDetection] lyre-keys.json no está disponible. Usando la afinación estándar.');
+    return defaultLyreKeys();
   }
 
   /** Se ejecuta fuera de la zona de Angular: solo entra en ella cuando hay cambios */
@@ -112,6 +115,7 @@ export class PitchDetectionService {
     if (!this.detector) return;
 
     for (const strike of this.detector.push(samples)) {
+      this.zone.run(() => this._rawStrikes.next(strike));
       const detected = this._toDetectedNote(strike);
       if (!detected) continue;
       this.zone.run(() => {
@@ -151,14 +155,8 @@ export class PitchDetectionService {
     };
   }
 
-  /**
-   * Convierte frecuencia Hz a Note usando el mapa de rangos del JSON, o null si
-   * cae en una tecla desactivada. Sin configuración usa el cálculo MIDI estándar.
-   */
+  /** Convierte frecuencia Hz a la nota de su tecla, o null si no es de ninguna */
   private _frequencyToNote(frequency: number): Note | null {
-    if (this.lyreKeys.length === 0) {
-      return noteFromMidi(Math.round(69 + 12 * Math.log2(frequency / 440)));
-    }
     const key = this.lyreKeys.find(k => frequency >= k.rangeMin && frequency < k.rangeMax);
     if (!key) return null;
     const { name, nameEn, octave, midi, accidental } = key;

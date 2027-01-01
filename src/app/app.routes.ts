@@ -25,6 +25,12 @@ export const routes: Routes = [
     title: 'Partituras — Lira Trainer'
   },
   {
+    path: 'calibration',
+    loadComponent: () =>
+      import('./features/calibration/calibration.component').then(m => m.CalibrationComponent),
+    title: 'Calibrar lira — Lira Trainer'
+  },
+  {
     path: '**',
     redirectTo: 'tuner'
   }

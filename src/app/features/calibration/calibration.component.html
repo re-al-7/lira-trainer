@@ -1,0 +1,97 @@
+<div class="calibration-page animate-fade-in-up">
+
+  <div class="calibration-page__header">
+    <h1 class="calibration-page__title">Calibrar lira</h1>
+    <p class="text-muted">Mide cómo suena cada tecla de tu lira para reconocerla mejor</p>
+  </div>
+
+  <p class="calibration-error" *ngIf="audio.error()" role="alert">
+    <i class="pi pi-microphone-slash"></i>
+    No se pudo usar el micrófono. Permite el acceso en tu navegador y vuelve a intentarlo.
+  </p>
+
+  <!-- Midiendo -->
+  <p-card *ngIf="current() as key">
+    <div class="calibration-body">
+      <div class="calibration-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress() | number:'1.0-0'">
+        <div class="calibration-progress__value" [style.width.%]="progress()"></div>
+      </div>
+      <span class="text-muted">Tecla {{ index() + 1 }} de {{ keys().length }}</span>
+
+      <div class="calibration-target" aria-live="polite">
+        <span class="text-muted">Toca una vez</span>
+        <strong class="calibration-target__note">{{ label(key) }}</strong>
+      </div>
+
+      <p class="calibration-hint" aria-live="polite" [class.calibration-hint--wrong]="wrongKey()">
+        <ng-container *ngIf="wrongKey() as wrong; else listening">
+          {{ wrong.midi === key.midi
+            ? 'No coincide con la afinación de las demás. Tócala otra vez o sáltala.'
+            : 'Eso sonó como ' + label(wrong) + '. Toca ' + label(key) + '.' }}
+        </ng-container>
+        <ng-template #listening>Escuchando…</ng-template>
+      </p>
+
+      <app-lira-display class="calibration-lira" [targetNote]="key" [activeNote]="wrongKey()"></app-lira-display>
+      <app-volume-meter class="calibration-volume" [volume]="audio.volume()"></app-volume-meter>
+
+      <div class="calibration-actions">
+        <p-button label="Anterior" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" [disabled]="index() === 0" (onClick)="back()"></p-button>
+        <p-button label="Saltar" icon="pi pi-step-forward" severity="secondary" [outlined]="true" (onClick)="skip()"></p-button>
+        <p-button label="Cancelar" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="cancel()"></p-button>
+      </div>
+    </div>
+  </p-card>
+
+  <!-- Inicio y resultado -->
+  <p-card *ngIf="!current()">
+    <div class="calibration-body">
+      <ng-container *ngIf="step() === 'done'; else intro">
+        <i class="pi pi-check-circle calibration-done-icon"></i>
+        <strong>Calibración lista: {{ measuredCount() }} de {{ keys().length }} teclas medidas</strong>
+        <p class="text-muted" *ngIf="measuredCount() < keys().length">
+          Las que saltaste se estiman a partir de las demás.
+        </p>
+        <p class="calibration-hint--wrong" *ngIf="!savedToBrowser()">
+          Tu navegador no permitió guardarla: se perderá al recargar la página.
+        </p>
+      </ng-container>
+
+      <ng-template #intro>
+        <p>
+          Busca un lugar silencioso y toca las {{ keys().length }} teclas una por una, de la más grave
+          a la más aguda. La app te dirá cuál sigue.
+        </p>
+        <p class="text-muted" *ngIf="calibration.calibration() as saved">
+          Calibrada el {{ saved.date | date:'dd/MM/yyyy' }}. Repetirla reemplaza la anterior.
+        </p>
+      </ng-template>
+
+      <div class="calibration-actions">
+        <p-button
+          [label]="calibration.calibration() ? 'Calibrar de nuevo' : 'Comenzar'"
+          icon="pi pi-microphone"
+          [disabled]="keys().length === 0"
+          [severity]="step() === 'done' ? 'secondary' : null"
+          [outlined]="step() === 'done'"
+          (onClick)="start()"
+        ></p-button>
+        <p-button *ngIf="calibration.calibration()" label="Borrar calibración" icon="pi pi-trash" severity="danger" [outlined]="true" (onClick)="calibration.clear(); cancel()"></p-button>
+        <p-button label="Ir al afinador" icon="pi pi-arrow-right" [severity]="step() === 'done' ? null : 'secondary'" [outlined]="step() !== 'done'" routerLink="/tuner"></p-button>
+      </div>
+    </div>
+  </p-card>
+
+  <p-card *ngIf="!current() && calibration.calibration()">
+    <h2 class="calibration-results-title">Desviación de cada tecla</h2>
+    <p class="text-muted calibration-results-note">En cents respecto a La4 = 440 Hz. 100 cents son un semitono.</p>
+    <ul class="calibration-results">
+      <li *ngFor="let r of results()">
+        <strong>{{ r.label }}</strong>
+        <span *ngIf="r.frequency; else skipped">{{ r.cents! > 0 ? '+' : '' }}{{ r.cents }}¢</span>
+        <ng-template #skipped><span class="text-muted">sin medir</span></ng-template>
+        <small class="text-muted" *ngIf="r.frequency">{{ r.frequency | number:'1.1-1' }} Hz</small>
+      </li>
+    </ul>
+  </p-card>
+</div>

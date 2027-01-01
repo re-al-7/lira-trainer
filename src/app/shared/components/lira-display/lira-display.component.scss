@@ -8,7 +8,14 @@
   display: block;
 }
 
-// ── Barras naturales (interactivas) ─────────────────────────────
+// ── Barras cromáticas (como teclas negras) ─────────
+.ld-bar-acc {
+  fill: url(#ld-metal-acc);
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 0.5;
+}
+
+// ── Barras naturales, y estados comunes a ambas ─────────────────────────────
 .ld-bar {
   fill: url(#ld-metal-nat);
   stroke: rgba(255, 255, 255, 0.10);
@@ -32,13 +39,6 @@
     filter: url(#ld-glow-a);
     stroke: rgba(255, 255, 255, 0.28);
   }
-}
-
-// ── Barras cromáticas (decorativas, como teclas negras) ─────────
-.ld-bar-acc {
-  fill: url(#ld-metal-acc);
-  stroke: rgba(255, 255, 255, 0.07);
-  stroke-width: 0.5;
 }
 
 // ── Agujeros de montaje ──────────────────────────────────────────

@@ -6,6 +6,7 @@ Aplicación web Angular para aprender a tocar la lira con detección de notas en
 
 - **Afinador en tiempo real** — detecta la nota que tocas via micrófono
 - **Visualizador de partituras** — renderiza archivos MusicXML
+- **Calibración por tecla** — adapta la detección a la afinación real de tu lira (Afinador → Calibrar mi lira)
 - **Modo práctica** — aprende nota a nota con feedback instantáneo
 - **3 partituras incluidas** — Mary Had a Little Lamb, Oda a la Alegría, Twinkle Twinkle
 

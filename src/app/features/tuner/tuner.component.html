@@ -107,6 +107,11 @@
           <i class="pi pi-info-circle"></i>
           Necesitas HTTPS o localhost para usar el micrófono
         </div>
+
+        <a class="calibration-link" routerLink="/calibration">
+          <i class="pi pi-sliders-h"></i>
+          {{ calibration.calibration() ? 'Lira calibrada · Ver o repetir' : 'Calibrar mi lira' }}
+        </a>
       </div>
     </p-card>
 

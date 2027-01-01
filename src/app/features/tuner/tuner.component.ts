@@ -14,13 +14,15 @@ import { BadgeModule } from 'primeng/badge';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { CalibrationService } from '../../core/services/calibration.service';
 
 @Component({
   selector: 'app-tuner',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, FormsModule,
+    CommonModule, FormsModule, RouterLink,
     NoteDisplayComponent, VolumeMeterComponent, LiraDisplayComponent,
     CardModule, ButtonModule, KnobModule, BadgeModule, TagModule, TooltipModule,
   ],
@@ -32,6 +34,7 @@ export class TunerComponent implements OnInit, OnDestroy {
   constructor(
     public audio: AudioService,
     public pitch: PitchDetectionService,
+    public calibration: CalibrationService,
   ) {}
 
   // ── Computados ────────────────────────────────────────────────
