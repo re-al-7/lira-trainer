@@ -96,5 +96,5 @@ export function nearestKey(keys: LyreKeyConfig[], measured: KeyFrequencies, freq
   const offset = overallOffset(keys, measured);
   const distance = (k: LyreKeyConfig) =>
     Math.abs(centsBetween(frequency, measured[k.midi] ?? shiftCents(k.frequency, offset)));
-  return keys.reduce((best, k) => distance(k) < distance(best) ? k : best);
+  return keys.reduce((best, k) => distance(k) < distance(best) ? k : best, keys[0]);
 }
