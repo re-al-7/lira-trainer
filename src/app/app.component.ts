@@ -1,6 +1,7 @@
-import { Component, ChangeDetectionStrategy, signal, HostListener } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal, HostListener } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { ThemeService } from './core/services/theme.service';
 import { ButtonModule } from 'primeng/button';
 
 @Component({
@@ -17,6 +18,11 @@ export class AppComponent {
     { label: 'Partituras',  route: '/scores',   icon: 'pi pi-file-edit'  },
     { label: 'Práctica',    route: '/practice', icon: 'pi pi-play-circle' },
   ];
+
+  readonly theme = inject(ThemeService);
+  readonly themeLabel = computed(() =>
+    this.theme.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+  );
 
   readonly menuOpen = signal(false);
 

@@ -22,7 +22,7 @@
   }
 
   &--target {
-    fill: var(--app-success);
+    fill: var(--app-target);
     filter: url(#ld-glow-t);
     stroke: rgba(255, 255, 255, 0.28);
   }
@@ -62,13 +62,14 @@
   transition: fill 0.12s ease;
 
   &--active { fill: var(--app-accent);  font-weight: 700; }
-  &--target { fill: var(--app-success); font-weight: 700; }
+  &--target { fill: var(--app-target); font-weight: 700; }
 }
 
 .ld-oct {
   font-family: var(--app-font-body), sans-serif;
   font-size: 7.5px;
-  fill: rgba(122, 122, 154, 0.50);
+  fill: var(--app-text-muted);
+  opacity: 0.75;
 }
 
 // ── Leyenda ──────────────────────────────────────────────────────
@@ -94,7 +95,7 @@
     flex-shrink: 0;
 
     &--active { background: var(--app-accent); }
-    &--target { background: var(--app-success); }
+    &--target { background: var(--app-target); }
     &--both   { background: var(--app-warning); }
   }
 }

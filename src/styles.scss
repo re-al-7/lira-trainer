@@ -3,21 +3,51 @@
 // ============================================================
 
 :root {
-  --app-bg: #0a0a14;
-  --app-surface: #12121f;
-  --app-surface-2: #1a1a2e;
-  --app-border: rgba(255, 255, 255, 0.08);
-  --app-text: #e8e8f0;
-  --app-text-muted: #7a7a9a;
-  --app-accent: #00c4b4;        // teal principal
-  --app-accent-glow: rgba(0, 196, 180, 0.3);
-  --app-success: #4ade80;
-  --app-warning: #fbbf24;
-  --app-danger: #f87171;
+  // Verde institucional: fondo de botones y elementos principales en ambos temas
+  --app-primary: #046c24;
+  --app-primary-hover: #03561d;
+  --app-primary-text: #ffffff;
+  --primary-color: var(--app-accent); // la usan los componentes de PrimeNG (p. ej. el dial)
   --app-font-display: 'Cinzel', serif;
   --app-font-body: 'Inter', sans-serif;
   --app-radius: 12px;
   --app-radius-lg: 20px;
+}
+
+// ── Tema oscuro (por defecto) ────────────────────────────────
+:root {
+  color-scheme: dark;
+  --app-bg: #0a120d;
+  --app-surface: #111c15;
+  --app-surface-2: #19281e;
+  --app-border: rgba(255, 255, 255, 0.1);
+  --app-text: #e8f0ea;
+  --app-text-muted: #8fa396;
+  --app-accent: #45c46b;        // el primario, aclarado para leerse sobre fondo oscuro
+  --app-accent-glow: rgba(69, 196, 107, 0.3);
+  --app-target: #60a5fa;
+  --app-success: #4ade80;
+  --app-warning: #fbbf24;
+  --app-danger: #f87171;
+  --app-lane-text-mix: 100%;
+}
+
+// ── Tema claro ───────────────────────────────────────────────
+:root[data-theme='light'] {
+  color-scheme: light;
+  --app-bg: #f3f7f4;
+  --app-surface: #ffffff;
+  --app-surface-2: #e9f1eb;
+  --app-border: rgba(4, 60, 20, 0.16);
+  --app-text: #14231a;
+  --app-text-muted: #55685b;
+  --app-accent: #046c24;
+  --app-accent-glow: rgba(4, 108, 36, 0.2);
+  --app-target: #1d5fd1;
+  --app-success: #15803d;
+  --app-warning: #b45309;
+  --app-danger: #c81e1e;
+  --app-lane-text-mix: 35%;
 }
 
 * {
@@ -75,7 +105,7 @@ h1, h2, h3 {
   padding: 1.5rem;
 }
 
-// ── Override PrimeNG para el tema oscuro ─────────────────────
+// ── Ajustes de PrimeNG ─────────────────────
 .p-component {
   font-family: var(--app-font-body);
 }
@@ -91,14 +121,31 @@ h1, h2, h3 {
   }
 }
 
-.p-button.p-button-teal {
-  background: var(--app-accent);
-  border-color: var(--app-accent);
+// El reset global anula los rellenos de PrimeNG, que viven en una @layer
+.p-button { padding: 0.6rem 1.1rem; }
+.p-tag { padding: 0.2rem 0.5rem; }
 
-  &:hover {
-    background: darken(#00c4b4, 5%);
-    box-shadow: 0 0 15px var(--app-accent-glow);
+.p-tag:not(.p-tag-success, .p-tag-warning, .p-tag-danger) {
+  background: color-mix(in srgb, var(--app-accent) 15%, transparent);
+  color: var(--app-accent);
+}
+
+// Botón principal: el que no lleva severidad ni variante
+.p-button:not([class*='p-button-']),
+.p-button.p-fileupload-choose {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: var(--app-primary-text);
+
+  &:not(:disabled):hover {
+    background: var(--app-primary-hover);
+    border-color: var(--app-primary-hover);
+    color: var(--app-primary-text);
   }
+}
+
+.p-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--app-bg), 0 0 0 4px var(--app-accent);
 }
 
 .p-tabview {

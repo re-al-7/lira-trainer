@@ -134,7 +134,7 @@
 
   &--active {
     border-color: var(--app-accent);
-    background: rgba(0, 196, 180, 0.12);
+    background: color-mix(in srgb, var(--app-accent) 12%, transparent);
     color: var(--app-accent);
   }
 }
@@ -325,7 +325,7 @@
 
   &.combo-hot {
     color: var(--app-warning);
-    text-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+    text-shadow: 0 0 12px color-mix(in srgb, var(--app-warning) 60%, transparent);
     animation: combo-pulse 0.4s ease;
   }
 }
@@ -353,7 +353,7 @@
     transform: scale(1);
   }
 
-  &--perfect { color: #facc15; text-shadow: 0 0 20px rgba(250, 204, 21, 0.7); }
+  &--perfect { color: var(--app-warning); text-shadow: 0 0 20px color-mix(in srgb, var(--app-warning) 60%, transparent); }
   &--good    { color: var(--app-accent); text-shadow: 0 0 16px var(--app-accent-glow); }
   &--miss    { color: var(--app-danger); }
 }
@@ -396,8 +396,8 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.04);
-    border-right: 1px solid rgba(255, 255, 255, 0.04);
+    border-left: 1px solid var(--app-border);
+    border-right: 1px solid var(--app-border);
     pointer-events: none;
   }
 }
@@ -419,7 +419,7 @@
   font-family: var(--app-font-display);
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--lane-color, #fff);
+  color: color-mix(in srgb, var(--lane-color, #fff) var(--app-lane-text-mix), var(--app-text));
   user-select: none;
 
   @media (max-width: 640px) {
@@ -491,7 +491,7 @@
   font-family: var(--app-font-display);
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--lane-color, var(--app-text-muted));
+  color: color-mix(in srgb, var(--lane-color, #fff) var(--app-lane-text-mix), var(--app-text));
 
   @media (max-width: 640px) {
     width: 38px;

@@ -93,7 +93,7 @@
         <p-button
           [label]="audio.isListening() ? 'Detener' : 'Activar Micrófono'"
           [icon]="audio.isListening() ? 'pi pi-stop-circle' : 'pi pi-microphone'"
-          [severity]="audio.isListening() ? 'danger' : 'success'"
+          [severity]="audio.isListening() ? 'danger' : null"
           [loading]="false"
           (onClick)="toggleMic()"
           styleClass="mic-btn w-full"

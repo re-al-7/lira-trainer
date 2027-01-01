@@ -75,7 +75,7 @@
   margin-top: 0.75rem;
   padding: 0.75rem;
   border-radius: var(--app-radius);
-  background: rgba(251, 191, 36, 0.08);
+  background: color-mix(in srgb, var(--app-warning) 8%, transparent);
   border: 1px solid var(--app-warning);
 
   > i {
@@ -118,7 +118,7 @@
 
   &--active {
     border-color: var(--app-accent);
-    background: rgba(0, 196, 180, 0.1);
+    background: color-mix(in srgb, var(--app-accent) 10%, transparent);
     color: var(--app-accent);
   }
 
@@ -168,16 +168,9 @@
 
   &--hidden { display: none; }
 
-  // OSMD SVG theming
+  // OSMD dibuja en negro; se recolorea aquí para que siga al tema sin redibujar
   ::ng-deep svg {
-    background: transparent !important;
-
-    text, tspan {
-      fill: var(--app-text) !important;
-    }
-
-    path, line, polygon, rect {
-      stroke: var(--app-text) !important;
-    }
+    [fill]:not([fill='none']), text { fill: var(--app-text); }
+    [stroke]:not([stroke='none']) { stroke: var(--app-text); }
   }
 }

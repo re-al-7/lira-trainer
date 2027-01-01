@@ -9,8 +9,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script>
+    // Antes del primer pintado, para que no se vea un destello del otro tema.
+    // ThemeService continúa desde aquí.
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('lira-theme'); } catch (e) { /* almacenamiento bloqueado */ }
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.dataset.theme = theme;
+      var link = document.createElement('link');
+      link.id = 'prime-theme';
+      link.rel = 'stylesheet';
+      link.href = 'theme-' + theme + '.css';
+      document.head.prepend(link);
+    })();
+  </script>
 </head>
-<body class="dark-theme">
+<body>
   <app-root></app-root>
 </body>
 </html>

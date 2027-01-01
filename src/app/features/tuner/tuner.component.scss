@@ -35,7 +35,7 @@
 
     ::ng-deep .error-card {
       border-color: var(--app-danger) !important;
-      background: rgba(248, 113, 113, 0.06) !important;
+      background: color-mix(in srgb, var(--app-danger) 6%, transparent) !important;
     }
   }
 }
@@ -202,9 +202,9 @@
   cursor: default;
 
   &--active {
-    background: var(--app-accent);
-    border-color: var(--app-accent);
-    color: #000;
+    background: var(--app-primary);
+    border-color: var(--app-primary);
+    color: var(--app-primary-text);
     font-weight: 700;
     box-shadow: 0 0 12px var(--app-accent-glow);
     transform: scale(1.08);
