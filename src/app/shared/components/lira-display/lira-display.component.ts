@@ -1,6 +1,6 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Note, LYRE_DIATONIC_NOTES } from '../../../core/models/note.model';
+import { Note, LYRE_DIATONIC_NOTES, LYRE_NOTES } from '../../../core/models/note.model';
 
 interface BarDef {
   note: Note;
@@ -11,6 +11,7 @@ interface BarDef {
 }
 
 interface AccDef {
+  note: Note;
   x: number;
   y: number;  // = TOP_Y
   h: number;
@@ -139,7 +140,7 @@ const ACC_BETWEEN = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14];
               stroke="var(--app-accent)" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
 
         <!-- ═══════════════════════════════════════════
-             BARRAS CROMÁTICAS (fila de adelante, decorativas)
+             BARRAS CROMÁTICAS (fila de adelante)
              Se dibujan encima de las naturales, como teclas negras
         ═══════════════════════════════════════════ -->
         <g *ngFor="let a of accidentals">
@@ -150,7 +151,13 @@ const ACC_BETWEEN = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14];
           <!-- Barra cromática -->
           <rect [attr.x]="a.x" [attr.y]="a.y"
                 [attr.width]="ACC_W" [attr.height]="a.h"
-                rx="2" class="ld-bar-acc"/>
+                rx="2"
+                [ngClass]="{
+                  'ld-bar-acc':    true,
+                  'ld-bar--active': isActive(a.note),
+                  'ld-bar--target': isTarget(a.note),
+                  'ld-bar--both':   isActive(a.note) && isTarget(a.note)
+                }"/>
           <!-- Brillo lateral -->
           <rect [attr.x]="a.x + 1" [attr.y]="a.y + 2"
                 width="4" [attr.height]="a.h - 4"
@@ -199,11 +206,12 @@ export class LiraDisplayComponent {
   });
 
   // 11 barras cromáticas, centradas entre sus naturales adyacentes
-  readonly accidentals: AccDef[] = ACC_BETWEEN.map(natIdx => {
+  readonly accidentals: AccDef[] = LYRE_NOTES.filter(n => n.accidental).map((note, i) => {
+    const natIdx = ACC_BETWEEN[i];
     const cx  = Math.round(NAT_X0 + (natIdx + 0.5) * (NAT_W + NAT_GAP) + NAT_W / 2);
     const natH = MAX_H - (MAX_H - MIN_H) * (natIdx + 0.5) / TOTAL;
     const h   = Math.max(28, Math.round(natH * 0.60));
-    return { x: cx - Math.floor(ACC_W / 2), y: TOP_Y, h, cx };
+    return { note, x: cx - Math.floor(ACC_W / 2), y: TOP_Y, h, cx };
   });
 
   // Separadores entre Oct5-Oct6 (entre índice 6 y 7) y Oct6-Oct7 (entre 13 y 14)
