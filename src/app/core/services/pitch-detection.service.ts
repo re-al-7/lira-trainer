@@ -1,6 +1,8 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, NgZone, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { AudioService } from './audio.service';
-import { DetectedNote, Note, ALL_NOTES_NAMES_ES, ALL_NOTES_NAMES_EN } from '../models/note.model';
+import { Strike, StrikeDetector } from '../audio/strike-detector';
+import { DetectedNote, LYRE_NOTES, Note, noteFromMidi } from '../models/note.model';
 
 /** Forma del JSON en assets/config/lyre-keys.json */
 interface LyreKeyConfig {
@@ -25,10 +27,17 @@ interface LyreConfig {
   keys: LyreKeyConfig[];
 }
 
+/** Tiempo mínimo que una nota permanece en pantalla, aunque se apague antes */
+const NOTE_HOLD_MS = 700;
+/** Cada cuánto se refina la afinación de la nota que resuena */
+const SUSTAIN_INTERVAL_MS = 100;
+
 /**
  * PitchDetectionService
- * Usa el algoritmo McLeod Pitch Method (MPM) para detectar la frecuencia
- * fundamental del audio capturado por AudioService.
+ * Convierte el audio de AudioService en golpes sobre teclas de la lira.
+ *
+ * - `strikes$` emite una vez por golpe: es lo que debe usar la práctica.
+ * - `detectedNote` es la última nota mientras resuena: sirve para mostrarla.
  *
  * La clasificación de frecuencia → nota se realiza contra el mapa de rangos
  * definido en assets/config/lyre-keys.json. Edita ese archivo para ajustar
@@ -41,233 +50,122 @@ export class PitchDetectionService {
   readonly detectedNote = signal<DetectedNote | null>(null);
   readonly isDetecting = signal(false);
 
-  /** Umbral mínimo de claridad para considerar válida la detección */
-  readonly clarityThreshold = signal(0.85);
-
-  /** Buffer de suavizado: evita flickering mostrando la nota más frecuente */
-  private smoothingBuffer: string[] = [];
-  private readonly SMOOTHING_SIZE = 5;
-
-  /** Persistencia de nota: mantiene la nota visible por más tiempo */
-  private lastNote: DetectedNote | null = null;
-  private noteHoldTimeout: ReturnType<typeof setTimeout> | null = null;
-  private readonly NOTE_HOLD_DURATION_MS = 700;
+  private readonly _strikes = new Subject<DetectedNote>();
+  readonly strikes$ = this._strikes.asObservable();
 
   // ── Internos ──────────────────────────────────────────────────
-  private pitchyModule: any = null;
-  private pitchDetector: any = null;
-  private intervalId: ReturnType<typeof setInterval> | null = null;
+  private detector: StrikeDetector | null = null;
+  private lastSustainCheck = 0;
 
   /** Teclas activas cargadas desde lyre-keys.json, ordenadas por rangeMin */
   private lyreKeys: LyreKeyConfig[] = [];
+  private readonly configLoaded: Promise<void>;
 
-  /** Límites del rango válido, derivados del JSON (primer y último rangeMin/Max) */
-  private freqMin = 480;
-  private freqMax = 2320;
-
-  constructor(private audioService: AudioService) {
-    this._loadLyreConfig();
+  constructor(private audioService: AudioService, private zone: NgZone) {
+    this.configLoaded = this._loadLyreConfig();
   }
 
   // ── API Pública ───────────────────────────────────────────────
 
   async startDetection(): Promise<void> {
     if (this.isDetecting()) return;
-
-    if (!this.pitchyModule) {
-      try {
-        this.pitchyModule = await import('pitchy');
-      } catch {
-        console.error('[PitchDetection] No se pudo cargar Pitchy. Ejecuta: npm install pitchy');
-        return;
-      }
-    }
-
     this.isDetecting.set(true);
-    this.smoothingBuffer = [];
 
-    this.pitchDetector = this.pitchyModule.PitchDetector.forFloat32Array(
-      this.audioService.pcmBuffer.length
-    );
+    await this.configLoaded;
+    // Se pudo detener mientras cargaba la configuración
+    if (!this.isDetecting()) return;
 
-    this.intervalId = setInterval(() => this._detect(), 60);
+    const quarterTone = Math.pow(2, 1 / 24);
+    this.detector = new StrikeDetector({
+      sampleRate: this.audioService.sampleRate,
+      freqMin: this.lyreKeys[0]?.rangeMin ?? LYRE_NOTES[0].frequency / quarterTone,
+      freqMax: this.lyreKeys[this.lyreKeys.length - 1]?.rangeMax
+        ?? LYRE_NOTES[LYRE_NOTES.length - 1].frequency * quarterTone,
+    });
+    this.audioService.onSamples = samples => this._process(samples);
   }
 
   stopDetection(): void {
-    if (this.intervalId !== null) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
-    if (this.noteHoldTimeout !== null) {
-      clearTimeout(this.noteHoldTimeout);
-      this.noteHoldTimeout = null;
-    }
+    this.audioService.onSamples = null;
+    this.detector = null;
     this.isDetecting.set(false);
     this.detectedNote.set(null);
-    this.lastNote = null;
-    this.smoothingBuffer = [];
-    this.pitchDetector = null;
   }
 
   // ── Internos ──────────────────────────────────────────────────
 
   /** Carga lyre-keys.json y construye la tabla de rangos */
-  private _loadLyreConfig(): void {
-    fetch('assets/config/lyre-keys.json')
-      .then(r => r.json())
-      .then((config: LyreConfig) => {
-        this.lyreKeys = config.keys
-          .filter(k => k.enabled)
-          .sort((a, b) => a.rangeMin - b.rangeMin);
-
-        if (this.lyreKeys.length > 0) {
-          this.freqMin = this.lyreKeys[0].rangeMin;
-          this.freqMax = this.lyreKeys[this.lyreKeys.length - 1].rangeMax;
-        }
-
-        console.log(
-          `[PitchDetection] Config cargada: "${config.name}" — ` +
-          `${this.lyreKeys.length} teclas activas ` +
-          `(${this.freqMin.toFixed(0)}–${this.freqMax.toFixed(0)} Hz)`
-        );
-      })
-      .catch(() => {
-        console.warn('[PitchDetection] No se pudo cargar lyre-keys.json. Usando cálculo MIDI.');
-      });
-  }
-
-  private _detect(): void {
-    if (!this.audioService.isListening() || !this.pitchDetector) return;
-
-    const buffer = this.audioService.pcmBuffer;
-    const sampleRate = this.audioService.sampleRate;
-
+  private async _loadLyreConfig(): Promise<void> {
     try {
-      const [rawFrequency, clarity] = this.pitchDetector.findPitch(buffer, sampleRate);
-
-      // ── DEBUG ──────────────────────────────────────────────────
-      // Loguea TODA frecuencia con claridad mínima (0.5), incluso las
-      // que quedan fuera del rango de la lira, para ayudar a calibrar.
-      if (clarity >= 0.5) {
-        const inRange = rawFrequency >= this.freqMin && rawFrequency <= this.freqMax;
-        const corrected = inRange ? this._correctOctaveError(rawFrequency) : rawFrequency;
-        const matchedKey = this.lyreKeys.find(k => corrected >= k.rangeMin && corrected < k.rangeMax);
-        console.log(
-          `[DEBUG] raw=${rawFrequency.toFixed(2)} Hz` +
-          (corrected !== rawFrequency ? ` → corr=${corrected.toFixed(2)} Hz` : '') +
-          ` | clarity=${clarity.toFixed(3)}` +
-          (inRange
-            ? ` | ${matchedKey ? `✅ ${matchedKey.name}${matchedKey.octave} (key ${matchedKey.key})` : '⚠️ sin tecla'}`
-            : ` | 🚫 fuera de rango (${this.freqMin.toFixed(0)}–${this.freqMax.toFixed(0)} Hz)`)
-        );
-      }
-      // ── FIN DEBUG ──────────────────────────────────────────────
-
-      if (clarity < this.clarityThreshold() || rawFrequency < this.freqMin || rawFrequency > this.freqMax) {
-        if (this.smoothingBuffer.length > 0) this.smoothingBuffer.shift();
-        if (this.smoothingBuffer.length === 0 && !this.lastNote) this.detectedNote.set(null);
-        return;
-      }
-
-      const frequency = this._correctOctaveError(rawFrequency);
-      const note = this._frequencyToNote(frequency);
-      const cents = this._getCents(frequency, note.frequency);
-
-      const noteKey = `${note.name}${note.octave}`;
-      this.smoothingBuffer.push(noteKey);
-      if (this.smoothingBuffer.length > this.SMOOTHING_SIZE) this.smoothingBuffer.shift();
-
-      const dominantKey = this._mostFrequent(this.smoothingBuffer);
-      if (dominantKey !== noteKey) return;
-
-      const detectedNote: DetectedNote = {
-        note,
-        detectedFrequency: frequency,
-        cents,
-        clarity,
-        timestamp: Date.now()
-      };
-
-      this.lastNote = detectedNote;
-      this.detectedNote.set(detectedNote);
-
-      if (this.noteHoldTimeout !== null) clearTimeout(this.noteHoldTimeout);
-
-      this.noteHoldTimeout = setTimeout(() => {
-        if (this.lastNote === detectedNote) {
-          this.detectedNote.set(null);
-          this.lastNote = null;
-        }
-      }, this.NOTE_HOLD_DURATION_MS);
-
+      const response = await fetch('assets/config/lyre-keys.json');
+      const config: LyreConfig = await response.json();
+      this.lyreKeys = config.keys
+        .filter(k => k.enabled)
+        .sort((a, b) => a.rangeMin - b.rangeMin);
     } catch {
-      // Silenciar errores de buffer — ocurren normalmente al inicio
+      console.warn('[PitchDetection] No se pudo cargar lyre-keys.json. Usando cálculo MIDI.');
     }
   }
 
-  /**
-   * Convierte frecuencia Hz a Note usando el mapa de rangos del JSON.
-   * Si ninguna tecla coincide (config no cargada o fuera de rango),
-   * cae al cálculo MIDI estándar como respaldo.
-   */
-  private _frequencyToNote(frequency: number): Note {
-    if (this.lyreKeys.length > 0) {
-      const key = this.lyreKeys.find(k => frequency >= k.rangeMin && frequency < k.rangeMax);
-      if (key) {
-        return {
-          name: key.name,
-          nameEn: key.nameEn,
-          octave: key.octave,
-          frequency: key.frequency,
-          midi: key.midi,
-          accidental: key.accidental
-        };
-      }
-    }
+  /** Se ejecuta fuera de la zona de Angular: solo entra en ella cuando hay cambios */
+  private _process(samples: Float32Array): void {
+    if (!this.detector) return;
 
-    // Fallback: cálculo MIDI estándar
-    const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
-    const octave = Math.floor(midi / 12) - 1;
-    const noteIndex = midi % 12;
-    return {
-      name: ALL_NOTES_NAMES_ES[noteIndex],
-      nameEn: ALL_NOTES_NAMES_EN[noteIndex],
-      octave,
-      frequency: 440 * Math.pow(2, (midi - 69) / 12),
-      midi,
-      accidental: ALL_NOTES_NAMES_ES[noteIndex].includes('#') ? 'sharp' : null
+    for (const strike of this.detector.push(samples)) {
+      const detected = this._toDetectedNote(strike);
+      if (!detected) continue;
+      this.zone.run(() => {
+        this.detectedNote.set(detected);
+        this._strikes.next(detected);
+      });
+    }
+    this._updateSustain();
+  }
+
+  /** Refina la afinación mientras la nota resuena y la retira cuando se apaga */
+  private _updateSustain(): void {
+    const current = this.detectedNote();
+    const now = Date.now();
+    if (!this.detector || !current || now - this.lastSustainCheck < SUSTAIN_INTERVAL_MS) return;
+    this.lastSustainCheck = now;
+
+    const frequency = this.detector.trackSustain(current.detectedFrequency);
+    if (frequency !== null) {
+      const cents = this._getCents(frequency, current.note.frequency);
+      if (cents !== current.cents) {
+        this.zone.run(() => this.detectedNote.set({ ...current, detectedFrequency: frequency, cents }));
+      }
+    } else if (now - current.timestamp > NOTE_HOLD_MS) {
+      this.zone.run(() => this.detectedNote.set(null));
+    }
+  }
+
+  private _toDetectedNote(strike: Strike): DetectedNote | null {
+    const note = this._frequencyToNote(strike.frequency);
+    return note && {
+      note,
+      detectedFrequency: strike.frequency,
+      cents: this._getCents(strike.frequency, note.frequency),
+      clarity: strike.clarity,
+      timestamp: Date.now() - strike.latencyMs,
     };
   }
 
   /**
-   * Corrige errores de octava comunes en liras de barra metálica.
-   * Si Pitchy detecta el 2° armónico (~2× fundamental) y la mitad cae
-   * en el rango bajo válido, se prefiere el fundamental.
+   * Convierte frecuencia Hz a Note usando el mapa de rangos del JSON, o null si
+   * cae en una tecla desactivada. Sin configuración usa el cálculo MIDI estándar.
    */
-  private _correctOctaveError(frequency: number): number {
-    const half = frequency / 2;
-    if (half >= this.freqMin && half <= 650) {
-      const midiOrig = 69 + 12 * Math.log2(frequency / 440);
-      const midiHalf = 69 + 12 * Math.log2(half / 440);
-      const centsOrig = Math.abs((midiOrig - Math.round(midiOrig)) * 100);
-      const centsHalf = Math.abs((midiHalf - Math.round(midiHalf)) * 100);
-      if (centsHalf <= centsOrig + 15) return half;
+  private _frequencyToNote(frequency: number): Note | null {
+    if (this.lyreKeys.length === 0) {
+      return noteFromMidi(Math.round(69 + 12 * Math.log2(frequency / 440)));
     }
-    return frequency;
+    const key = this.lyreKeys.find(k => frequency >= k.rangeMin && frequency < k.rangeMax);
+    if (!key) return null;
+    const { name, nameEn, octave, midi, accidental } = key;
+    return { name, nameEn, octave, frequency: key.frequency, midi, accidental };
   }
 
   private _getCents(detectedFreq: number, idealFreq: number): number {
     return Math.round(1200 * Math.log2(detectedFreq / idealFreq));
-  }
-
-  private _mostFrequent(arr: string[]): string {
-    const counts: Record<string, number> = {};
-    let max = 0;
-    let result = arr[0];
-    for (const item of arr) {
-      counts[item] = (counts[item] ?? 0) + 1;
-      if (counts[item] > max) { max = counts[item]; result = item; }
-    }
-    return result;
   }
 }

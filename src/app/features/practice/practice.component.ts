@@ -18,6 +18,8 @@ import { TagModule } from 'primeng/tag';
 import { BadgeModule } from 'primeng/badge';
 import { DividerModule } from 'primeng/divider';
 import { ScoreNote } from '../../core/models/score.model';
+import { DetectedNote, isSamePitchClass, noteFromMidi, octaveShiftForLyre } from '../../core/models/note.model';
+import { Subscription } from 'rxjs';
 
 type PracticeState = 'idle' | 'playing' | 'paused' | 'finished';
 type GameMode = 'classic' | 'hero';
@@ -57,6 +59,8 @@ const FALL_DURATION = 2500;
 const HIT_WINDOW = 500;
 /** ms offset before first note reaches hit zone (= FALL_DURATION so first note falls full length) */
 const INTRO_OFFSET = FALL_DURATION;
+/** ms que permanece en pantalla el resultado de cada golpe en modo clásico */
+const FEEDBACK_DURATION = 600;
 
 @Component({
   selector: 'app-practice',
@@ -93,8 +97,10 @@ export class PracticeComponent implements OnInit, OnDestroy {
   private _heroInterval: ReturnType<typeof setInterval> | null = null;
 
   // ── Classic mode state ─────────────────────────────────────────
-  private _blocked = false;
-  private _detectionWatcher: ReturnType<typeof setInterval> | null = null;
+  private _feedbackTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  /** Golpes detectados mientras se practica; cada uno se evalúa una sola vez */
+  private _strikes: Subscription | null = null;
 
   constructor(
     public audio: AudioService,
@@ -104,7 +110,13 @@ export class PracticeComponent implements OnInit, OnDestroy {
 
   // ── Computed ───────────────────────────────────────────────────
 
-  readonly notes = computed(() => this.score.currentScore()?.notes ?? []);
+  /** Notas de la partitura, llevadas a la octava en que la lira puede tocarlas */
+  readonly notes = computed((): ScoreNote[] => {
+    const notes = this.score.currentScore()?.notes ?? [];
+    const shift = octaveShiftForLyre(notes.filter(n => !n.isRest).map(n => n.note.midi));
+    if (shift === 0) return notes;
+    return notes.map(n => n.isRest ? n : { ...n, note: noteFromMidi(n.note.midi + shift) });
+  });
 
   readonly currentNote = computed((): ScoreNote | null =>
     this.notes()[this.currentIndex()] ?? null
@@ -187,22 +199,22 @@ export class PracticeComponent implements OnInit, OnDestroy {
     if (this.gameMode() === 'hero') {
       this._initHeroGame();
     } else {
-      this._startWatcher();
+      this._skipRests();
     }
+    if (this.practiceState() === 'playing') this._listenStrikes();
   }
 
   pausePractice(): void {
     if (this.practiceState() === 'playing') {
       this.practiceState.set('paused');
-      this._stopWatcher();
+      this._stopListeningStrikes();
       this._stopHeroInterval();
     } else if (this.practiceState() === 'paused') {
       this.practiceState.set('playing');
       if (this.gameMode() === 'hero') {
         this._heroInterval = setInterval(() => this._heroTick(), 50);
-      } else {
-        this._startWatcher();
       }
+      this._listenStrikes();
     }
   }
 
@@ -219,6 +231,24 @@ export class PracticeComponent implements OnInit, OnDestroy {
   restartPractice(): void {
     this.stopPractice();
     setTimeout(() => this.startPractice(), 300);
+  }
+
+  // ── Golpes ─────────────────────────────────────────────────────
+
+  private _listenStrikes(): void {
+    this._stopListeningStrikes();
+    this._strikes = this.pitch.strikes$.subscribe(strike => {
+      if (this.gameMode() === 'hero') {
+        this._tryHit(strike);
+      } else {
+        this._checkNote(strike);
+      }
+    });
+  }
+
+  private _stopListeningStrikes(): void {
+    this._strikes?.unsubscribe();
+    this._strikes = null;
   }
 
   // ── Hero game ──────────────────────────────────────────────────
@@ -277,9 +307,6 @@ export class PracticeComponent implements OnInit, OnDestroy {
       }
     }
 
-    const hit = this._tryHit(elapsed);
-    if (hit) needsUpdate = true;
-
     if (needsUpdate) this._syncHeroNotes();
 
     // Check if all notes are resolved
@@ -292,27 +319,25 @@ export class PracticeComponent implements OnInit, OnDestroy {
     }
   }
 
-  private _tryHit(elapsed: number): boolean {
-    const detected = this.pitch.detectedNote();
-    if (!detected) return false;
+  /** Asigna el golpe a la nota igual más cercana en el tiempo, si hay alguna en ventana */
+  private _tryHit(strike: DetectedNote): void {
+    const elapsed = strike.timestamp - this._gameStartTime;
+    const distance = (n: HeroNote) => Math.abs(elapsed - n.hitTime);
+    const [note] = this._allHeroNotes
+      .filter(n => n.state === 'falling' && distance(n) <= HIT_WINDOW && isSamePitchClass(n.scoreNote.note, strike.note))
+      .sort((a, b) => distance(a) - distance(b));
+    if (!note) return;
 
-    for (const note of this._allHeroNotes) {
-      if (note.state !== 'falling') continue;
-      const diff = Math.abs(elapsed - note.hitTime);
-      if (diff <= HIT_WINDOW && note.noteName === detected.note.name) {
-        note.state = 'hit';
-        const isPerfect = diff < 200;
-        const combo = this.heroCombo() + 1;
-        this.heroCombo.set(combo);
-        this.heroMaxCombo.update(m => Math.max(m, combo));
-        this.heroScore.update(s => s + (isPerfect ? 300 : 100) * Math.min(combo, 4));
-        this.correctCount.update(c => c + 1);
-        this._showFlash(isPerfect ? 'perfect' : 'good');
-        this._scheduleRemove(note, 300);
-        return true;
-      }
-    }
-    return false;
+    note.state = 'hit';
+    const isPerfect = distance(note) < 200;
+    const combo = this.heroCombo() + 1;
+    this.heroCombo.set(combo);
+    this.heroMaxCombo.update(m => Math.max(m, combo));
+    this.heroScore.update(s => s + (isPerfect ? 300 : 100) * Math.min(combo, 4));
+    this.correctCount.update(c => c + 1);
+    this._showFlash(isPerfect ? 'perfect' : 'good');
+    this._scheduleRemove(note, 300);
+    this._syncHeroNotes();
   }
 
   private _syncHeroNotes(): void {
@@ -336,6 +361,7 @@ export class PracticeComponent implements OnInit, OnDestroy {
   }
 
   private _finishGame(): void {
+    this._stopListeningStrikes();
     this.pitch.stopDetection();
     this.audio.stopListening();
     this.practiceState.set('finished');
@@ -350,84 +376,52 @@ export class PracticeComponent implements OnInit, OnDestroy {
 
   // ── Classic mode ───────────────────────────────────────────────
 
-  private _startWatcher(): void {
-    this._detectionWatcher = setInterval(() => this._checkNote(), 100);
-  }
+  private _checkNote(strike: DetectedNote): void {
+    const expected = this.currentNote()?.note;
+    if (!expected) return;
 
-  private _stopWatcher(): void {
-    if (this._detectionWatcher !== null) {
-      clearInterval(this._detectionWatcher);
-      this._detectionWatcher = null;
-    }
-  }
-
-  private _checkNote(): void {
-    if (this._blocked) return;
-    const detected = this.pitch.detectedNote();
-    if (!detected) return;
-
-    const expected = this.currentNote();
-    if (!expected || expected.isRest) {
-      this._advance();
+    if (!isSamePitchClass(strike.note, expected)) {
+      this.incorrectCount.update(c => c + 1);
+      this._showFeedback('incorrect', `Toca: ${expected.name}${expected.octave}`);
       return;
     }
 
-    // Comparar solo el nombre de la nota (ignorar octava): corrige errores de octava
-    // en liras de barra metálica donde Pitchy a veces detecta la octava superior.
-    const sameNote = detected.note.name === expected.note.name;
-    const wrongOctave = sameNote && detected.note.octave !== expected.note.octave;
-    // Para cents: si hay error de octava, recalcular vs la frecuencia esperada real
-    const centsVsExpected = wrongOctave
-      ? Math.round(1200 * Math.log2(detected.detectedFrequency / expected.note.frequency))
-      : detected.cents;
-    const cents = Math.abs(centsVsExpected);
-
-    if (sameNote && cents <= 50) {
-      // ✅ Nota correcta (se acepta hasta ±50¢ para cubrir errores de octava y desafinación)
-      this.correctCount.update(c => c + 1);
-      this.feedback.set('correct');
-      this.feedbackSub.set(wrongOctave ? `Octava ${detected.note.octave} (esperada ${expected.note.octave})` : null);
-      this._blockAndAdvance(600);
-    } else if (sameNote && cents > 50) {
-      this.feedback.set('off-tune');
-      this.feedbackSub.set(centsVsExpected > 0
-        ? `Baja ${Math.round(centsVsExpected)}¢`
-        : `Sube ${Math.round(Math.abs(centsVsExpected))}¢`
-      );
-    } else {
-      this.incorrectCount.update(c => c + 1);
-      this.feedback.set('incorrect');
-      this.feedbackSub.set(`Toca: ${expected.note.name}${expected.note.octave}`);
-      this._blockTemp(800);
-    }
+    // Cualquier octava vale: se avisa, pero la nota cuenta como correcta
+    const otherOctave = strike.note.octave !== expected.octave;
+    this.correctCount.update(c => c + 1);
+    this._showFeedback('correct', otherOctave
+      ? `Octava ${strike.note.octave} (esperada ${expected.octave})`
+      : null);
+    this.currentIndex.update(i => i + 1);
+    this._skipRests();
   }
 
-  private _blockAndAdvance(ms: number): void {
-    this._blocked = true;
-    setTimeout(() => {
-      this._advance();
-      this._blocked = false;
-    }, ms);
+  /** Avanza hasta la próxima nota que se toca; si no quedan, termina */
+  private _skipRests(): void {
+    while (this.currentNote()?.isRest) this.currentIndex.update(i => i + 1);
+    if (!this.currentNote()) this._finishClassic();
   }
 
-  private _blockTemp(ms: number): void {
-    this._blocked = true;
-    setTimeout(() => { this._blocked = false; }, ms);
-  }
-
-  private _advance(): void {
-    const next = this.currentIndex() + 1;
-    if (next >= this.notes().length) {
-      this._finishClassic();
-    } else {
-      this.currentIndex.set(next);
+  private _showFeedback(state: FeedbackState, detail: string | null): void {
+    this._clearFeedbackTimeout();
+    this.feedback.set(state);
+    this.feedbackSub.set(detail);
+    this._feedbackTimeout = setTimeout(() => {
       this.feedback.set('idle');
       this.feedbackSub.set(null);
+    }, FEEDBACK_DURATION);
+  }
+
+  private _clearFeedbackTimeout(): void {
+    if (this._feedbackTimeout !== null) {
+      clearTimeout(this._feedbackTimeout);
+      this._feedbackTimeout = null;
     }
   }
 
   private _finishClassic(): void {
-    this._stopWatcher();
+    this._stopListeningStrikes();
+    this._clearFeedbackTimeout();
     this.pitch.stopDetection();
     this.audio.stopListening();
     this.practiceState.set('finished');
@@ -435,7 +429,8 @@ export class PracticeComponent implements OnInit, OnDestroy {
   }
 
   private _stopAll(): void {
-    this._stopWatcher();
+    this._stopListeningStrikes();
+    this._clearFeedbackTimeout();
     this._stopHeroInterval();
     this.pitch.stopDetection();
     this.audio.stopListening();

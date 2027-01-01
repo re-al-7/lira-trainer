@@ -9,7 +9,7 @@
       "name": "Do",   "nameEn": "C",   "octave": 5, "midi": 72,
       "frequency": 523.25, "accidental": null,
       "rangeMin": 480.00, "rangeMax": 538.81,
-      "enabled": true, "comment": "Nota más baja. Ampliar rangeMin si Pitchy detecta el armónico (261 Hz → 523 Hz)"
+      "enabled": true, "comment": "Nota más baja. Ampliar rangeMin si la detección cae fuera."
     },
     {
       "key": 2,

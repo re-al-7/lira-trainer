@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { Score, ScoreNote } from '../models/score.model';
-import { Note, ALL_NOTES_NAMES_ES, ALL_NOTES_NAMES_EN } from '../models/note.model';
+import { Note, ALL_NOTES_NAMES_EN, noteFromMidi } from '../models/note.model';
 
 /**
  * ScoreService
@@ -100,7 +100,7 @@ export class ScoreService {
 
     for (const track of midi.tracks) {
       for (const n of track.notes) {
-        const note = this._midiNumberToNote(n.midi);
+        const note = noteFromMidi(n.midi);
         const durationBeats = Math.max(0.25, Math.round(n.duration * (bpm / 60) * 4) / 4);
         const positionBeats = n.time * (bpm / 60);
         allNotes.push({ note, duration: durationBeats, position: positionBeats, isRest: false });
@@ -116,24 +116,6 @@ export class ScoreService {
       timeSignatureDenominator: ts?.denominator ?? 4,
       key: 'Do mayor',
       notes: allNotes,
-    };
-  }
-
-  private _midiNumberToNote(midiNumber: number): Note {
-    const noteIndex = midiNumber % 12;
-    const octave = Math.floor(midiNumber / 12) - 1;
-    const rawEs = ALL_NOTES_NAMES_ES[noteIndex];
-    const rawEn = ALL_NOTES_NAMES_EN[noteIndex];
-    const isSharp = rawEs.includes('#');
-    const frequency = 440 * Math.pow(2, (midiNumber - 69) / 12);
-
-    return {
-      name: rawEs.replace('#', ''),
-      nameEn: rawEn.replace('#', ''),
-      octave,
-      frequency,
-      midi: midiNumber,
-      accidental: isSharp ? 'sharp' : null,
     };
   }
 
@@ -209,21 +191,7 @@ export class ScoreService {
   }
 
   private _buildNote(step: string, octave: number, alter: number): Note {
-    const noteIndex = ALL_NOTES_NAMES_EN.indexOf(step);
-    const semitoneOffset = alter > 0 ? 1 : alter < 0 ? -1 : 0;
-    const adjustedIndex = (noteIndex + semitoneOffset + 12) % 12;
-    const midi = (octave + 1) * 12 + noteIndex + Math.round(alter);
-    const frequency = 440 * Math.pow(2, (midi - 69) / 12);
-    const accidental = alter > 0 ? 'sharp' : alter < 0 ? 'flat' : null;
-
-    return {
-      name: ALL_NOTES_NAMES_ES[adjustedIndex],
-      nameEn: ALL_NOTES_NAMES_EN[adjustedIndex],
-      octave,
-      frequency,
-      midi,
-      accidental: accidental as null | 'sharp' | 'flat'
-    };
+    return noteFromMidi((octave + 1) * 12 + ALL_NOTES_NAMES_EN.indexOf(step) + Math.round(alter));
   }
 
   private _silenceNote(): Note {

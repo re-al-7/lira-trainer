@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────
 
 export interface Note {
-  /** Nombre de la nota: Do, Re, Mi, Fa, Sol, La, Si */
+  /** Nombre de la nota, con # si es sostenido: Do, Do#, Re… (los bemoles usan su sostenido equivalente) */
   name: string;
   /** Nombre en notación anglosajona: C, D, E, F, G, A, B */
   nameEn: string;
@@ -24,9 +24,9 @@ export interface DetectedNote {
   detectedFrequency: number;
   /** Desviación en cents respecto a la nota ideal (-50 a +50) */
   cents: number;
-  /** Claridad de la detección (0-1). Solo usar si > 0.9 */
+  /** Cuánto destaca el tono sobre el fondo (0-1) */
   clarity: number;
-  /** Timestamp de la detección */
+  /** Instante del golpe (ms, como Date.now()) */
   timestamp: number;
 }
 
@@ -85,3 +85,39 @@ export const LYRE_DIATONIC_NOTES: Note[] = LYRE_NOTES.filter(n => n.accidental =
 /** Todas las notas cromáticas para el afinador */
 export const ALL_NOTES_NAMES_ES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
 export const ALL_NOTES_NAMES_EN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+
+/** Construye la nota temperada (La4 = 440 Hz) de un número MIDI */
+export function noteFromMidi(midi: number): Note {
+  const index = ((midi % 12) + 12) % 12;
+  const name = ALL_NOTES_NAMES_ES[index];
+  return {
+    name,
+    nameEn: ALL_NOTES_NAMES_EN[index],
+    octave: Math.floor(midi / 12) - 1,
+    frequency: 440 * Math.pow(2, (midi - 69) / 12),
+    midi,
+    accidental: name.includes('#') ? 'sharp' : null,
+  };
+}
+
+/** Misma nota sin importar la octava (Mi4 y Mi5) */
+export function isSamePitchClass(a: Note, b: Note): boolean {
+  return (a.midi - b.midi) % 12 === 0;
+}
+
+/**
+ * Octavas (en semitonos) que hay que mover una melodía para que quepa en la lira
+ * el mayor número de notas. Ante un empate, el desplazamiento más corto.
+ */
+export function octaveShiftForLyre(midis: number[]): number {
+  const min = LYRE_NOTES[0].midi;
+  const max = LYRE_NOTES[LYRE_NOTES.length - 1].midi;
+  let best = 0;
+  let bestCount = -1;
+  for (const shift of [0, 12, -12, 24, -24, 36, -36, 48, -48]) {
+    const count = midis.filter(m => m + shift >= min && m + shift <= max).length;
+    if (count > bestCount) { best = shift; bestCount = count; }
+  }
+  return best;
+}
