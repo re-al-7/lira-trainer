@@ -285,6 +285,8 @@
   align-items: flex-start;
   min-width: 100px;
 
+  @media (max-width: 640px) { min-width: 72px; }
+
   &--right { align-items: flex-end; }
 }
 
@@ -309,11 +311,12 @@
   flex-direction: column;
   align-items: center;
   flex: 1;
+  min-width: 0;
 }
 
 .hud-score-title {
   font-size: 0.78rem;
-  max-width: 240px;
+  max-width: min(240px, 100%);
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -347,6 +350,8 @@
   transform: scale(0.8);
   transition: opacity 0.1s, transform 0.1s;
   pointer-events: none;
+
+  @media (max-width: 640px) { font-size: 1rem; }
 
   &--visible {
     opacity: 1;
@@ -507,15 +512,29 @@
   justify-content: space-between;
   gap: 1rem;
   margin-top: 0.75rem;
+
+  // En mobile, el volumen arriba y los botones repartiendo todo el ancho
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
 }
 
 .hero-volume {
   flex: 1;
   max-width: 300px;
+
+  @media (max-width: 640px) { max-width: none; }
 }
 
 .hero-controls {
   display: flex;
   gap: 0.5rem;
   flex-shrink: 0;
+
+  @media (max-width: 640px) {
+    p-button { flex: 1; }
+    ::ng-deep .p-button { width: 100%; }
+  }
 }
