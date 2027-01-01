@@ -38,7 +38,7 @@ describe('CalibrationComponent', () => {
         },
         {
           provide: PitchDetectionService, useValue: {
-            keys: Promise.resolve(keys), rawStrikes$: strikes,
+            getKeys: async () => keys, rawStrikes$: strikes,
             startDetection: async () => {}, stopDetection: () => {},
           },
         },
@@ -46,6 +46,7 @@ describe('CalibrationComponent', () => {
     });
     fixture = TestBed.createComponent(CalibrationComponent);
     c = fixture.componentInstance;
+    fixture.detectChanges();
     tick();
     c.start();
     tick();

@@ -48,27 +48,30 @@ export class PitchDetectionService {
   private detector: StrikeDetector | null = null;
   private lastSustainCheck = 0;
 
-  /** Teclas activas, de grave a aguda, con la afinación estándar */
-  readonly keys: Promise<LyreKeyConfig[]>;
-  /** Las mismas teclas, con los rangos ajustados a la calibración */
+  private keysRequest: Promise<LyreKeyConfig[]> | null = null;
+  /** Teclas activas, con los rangos ajustados a la calibración */
   private lyreKeys: LyreKeyConfig[] = [];
 
   constructor(
     private audioService: AudioService,
     private calibration: CalibrationService,
     private zone: NgZone,
-  ) {
-    this.keys = this._loadLyreConfig();
-  }
+  ) {}
 
   // ── API Pública ───────────────────────────────────────────────
+
+  /** Teclas activas, de grave a aguda, con la afinación estándar. Se leen una sola vez. */
+  getKeys(): Promise<LyreKeyConfig[]> {
+    this.keysRequest ??= this._loadLyreConfig();
+    return this.keysRequest;
+  }
 
   /** @param margin Semitonos que se escuchan más allá de las teclas extremas */
   async startDetection(margin = 0): Promise<void> {
     if (this.isDetecting()) return;
     this.isDetecting.set(true);
 
-    const keys = await this.keys;
+    const keys = await this.getKeys();
     // Se pudo detener mientras cargaba la configuración
     if (!this.isDetecting()) return;
 

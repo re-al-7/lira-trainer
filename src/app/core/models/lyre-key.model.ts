@@ -71,11 +71,18 @@ export function calibrateKeys(keys: LyreKeyConfig[], measured: KeyFrequencies): 
   }));
 }
 
+/** Copia de las mediciones sin la de una tecla */
+export function withoutKey(measured: KeyFrequencies, midi: number): KeyFrequencies {
+  const rest = { ...measured };
+  delete rest[midi];
+  return rest;
+}
+
 /** Indica si `frequency` puede ser la tecla `target`, dadas las ya medidas */
 export function matchesKey(
   keys: LyreKeyConfig[], measured: KeyFrequencies, target: LyreKeyConfig, frequency: number,
 ): boolean {
-  const { [target.midi]: _, ...others } = measured;
+  const others = withoutKey(measured, target.midi);
   const deviation = centsBetween(frequency, target.frequency) - overallOffset(keys, others);
   const below = others[target.midi - 1];
   const above = others[target.midi + 1];

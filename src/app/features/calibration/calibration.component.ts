@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -7,7 +7,7 @@ import { Subscription } from 'rxjs';
 import { AudioService } from '../../core/services/audio.service';
 import { CalibrationService } from '../../core/services/calibration.service';
 import { PitchDetectionService } from '../../core/services/pitch-detection.service';
-import { KeyFrequencies, LyreKeyConfig, centsBetween, matchesKey, nearestKey } from '../../core/models/lyre-key.model';
+import { KeyFrequencies, LyreKeyConfig, centsBetween, matchesKey, nearestKey, withoutKey } from '../../core/models/lyre-key.model';
 import { LiraDisplayComponent } from '../../shared/components/lira-display/lira-display.component';
 import { VolumeMeterComponent } from '../../shared/components/volume-meter/volume-meter.component';
 
@@ -25,7 +25,7 @@ const LISTEN_MARGIN = 2;
   templateUrl: './calibration.component.html',
   styleUrl: './calibration.component.scss',
 })
-export class CalibrationComponent implements OnDestroy {
+export class CalibrationComponent implements OnInit, OnDestroy {
   readonly step = signal<Step>('intro');
   readonly keys = signal<LyreKeyConfig[]>([]);
   readonly index = signal(0);
@@ -58,8 +58,10 @@ export class CalibrationComponent implements OnDestroy {
     public audio: AudioService,
     public calibration: CalibrationService,
     private pitch: PitchDetectionService,
-  ) {
-    this.pitch.keys.then(keys => this.keys.set(keys));
+  ) {}
+
+  async ngOnInit(): Promise<void> {
+    this.keys.set(await this.pitch.getKeys());
   }
 
   ngOnDestroy(): void {
@@ -92,7 +94,7 @@ export class CalibrationComponent implements OnDestroy {
   back(): void {
     this.index.update(i => Math.max(0, i - 1));
     const midi = this.keys()[this.index()].midi;
-    this.measured.update(({ [midi]: _, ...rest }) => rest);
+    this.measured.update(m => withoutKey(m, midi));
     this.wrongKey.set(null);
   }
 
