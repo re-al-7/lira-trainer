@@ -60,7 +60,7 @@
           </div>
 
           <div class="results-actions">
-            <p-button label="Volver a intentar" icon="pi pi-refresh" (onClick)="restartPractice()" severity="success"></p-button>
+            <p-button label="Volver a intentar" icon="pi pi-refresh" (onClick)="restartPractice()"></p-button>
             <p-button label="Cambiar partitura" icon="pi pi-folder-open" routerLink="/scores" severity="secondary"></p-button>
           </div>
         </div>
@@ -170,9 +170,9 @@
             </div>
             <p-divider></p-divider>
             <div class="control-buttons">
-              <p-button *ngIf="practiceState() === 'idle'"   label="Comenzar"  icon="pi pi-play"  severity="success" styleClass="w-full" (onClick)="startPractice()"></p-button>
+              <p-button *ngIf="practiceState() === 'idle'"   label="Comenzar"  icon="pi pi-play" styleClass="w-full" (onClick)="startPractice()"></p-button>
               <p-button *ngIf="practiceState() === 'playing'" label="Pausar"   icon="pi pi-pause" severity="warning" styleClass="w-full" (onClick)="pausePractice()"></p-button>
-              <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" severity="success" styleClass="w-full" (onClick)="pausePractice()"></p-button>
+              <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" styleClass="w-full" (onClick)="pausePractice()"></p-button>
               <p-button *ngIf="practiceState() !== 'idle'"   label="Detener"   icon="pi pi-stop"  severity="danger" [outlined]="true" styleClass="w-full" (onClick)="stopPractice()"></p-button>
             </div>
           </p-card>
@@ -243,9 +243,9 @@
             <app-volume-meter [volume]="audio.volume()"></app-volume-meter>
           </div>
           <div class="hero-controls">
-            <p-button *ngIf="practiceState() === 'idle'"    label="¡Jugar!" icon="pi pi-play"  severity="success" (onClick)="startPractice()"></p-button>
+            <p-button *ngIf="practiceState() === 'idle'"    label="¡Jugar!" icon="pi pi-play" (onClick)="startPractice()"></p-button>
             <p-button *ngIf="practiceState() === 'playing'" label="Pausar"  icon="pi pi-pause" severity="warning" (onClick)="pausePractice()"></p-button>
-            <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" severity="success" (onClick)="pausePractice()"></p-button>
+            <p-button *ngIf="practiceState() === 'paused'"  label="Continuar" icon="pi pi-play" (onClick)="pausePractice()"></p-button>
             <p-button *ngIf="practiceState() !== 'idle'"    label="Detener" icon="pi pi-stop"  severity="danger" [outlined]="true" (onClick)="stopPractice()"></p-button>
           </div>
         </div>

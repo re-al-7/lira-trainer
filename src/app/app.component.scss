@@ -80,14 +80,21 @@
 
     &--active {
       color: var(--app-accent);
-      background: rgba(0, 196, 180, 0.12);
+      background: color-mix(in srgb, var(--app-accent) 12%, transparent);
       font-weight: 500;
     }
   }
 
-  // Botón hamburguesa: oculto en desktop, visible en mobile
-  &__hamburger {
-    display: none;
+  &__links { margin-left: auto; }
+
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: 0.75rem;
+  }
+
+  &__icon-btn {
+    display: flex;
     align-items: center;
     justify-content: center;
     width: 40px;
@@ -105,8 +112,13 @@
       background: var(--app-surface-2);
     }
 
-    @media (max-width: 640px) {
-      display: flex;
+    // Hamburguesa: solo en mobile
+    &--menu {
+      display: none;
+
+      @media (max-width: 640px) {
+        display: flex;
+      }
     }
   }
 }
@@ -162,7 +174,7 @@
 
   &--active {
     color: var(--app-accent);
-    background: rgba(0, 196, 180, 0.12);
+    background: color-mix(in srgb, var(--app-accent) 12%, transparent);
     font-weight: 500;
   }
 }

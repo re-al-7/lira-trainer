@@ -20,15 +20,28 @@
       </a>
     </div>
 
-    <!-- Botón hamburguesa (solo mobile) -->
-    <button
-      class="app-nav__hamburger"
-      (click)="toggleMenu()"
-      [attr.aria-expanded]="menuOpen()"
-      aria-label="Menú"
-    >
-      <i [class]="menuOpen() ? 'pi pi-times' : 'pi pi-bars'"></i>
-    </button>
+    <div class="app-nav__actions">
+      <button
+        type="button"
+        class="app-nav__icon-btn"
+        (click)="theme.toggle()"
+        [attr.aria-label]="themeLabel()"
+        [title]="themeLabel()"
+      >
+        <i [class]="theme.theme() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'"></i>
+      </button>
+
+      <!-- Botón hamburguesa (solo mobile) -->
+      <button
+        type="button"
+        class="app-nav__icon-btn app-nav__icon-btn--menu"
+        (click)="toggleMenu()"
+        [attr.aria-expanded]="menuOpen()"
+        aria-label="Menú"
+      >
+        <i [class]="menuOpen() ? 'pi pi-times' : 'pi pi-bars'"></i>
+      </button>
+    </div>
   </nav>
 
   <!-- Menú mobile desplegable -->

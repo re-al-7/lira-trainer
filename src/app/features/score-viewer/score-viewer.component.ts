@@ -114,13 +114,16 @@ export class ScoreViewerComponent implements AfterViewInit, OnDestroy {
 
     try {
       // Carga dinámica de OSMD para evitar problemas con SSR
-      const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
+      const module = await import('opensheetmusicdisplay');
+      // Es CommonJS: según el empaquetado, sus clases llegan sueltas o dentro de `default`
+      const { OpenSheetMusicDisplay } = 'OpenSheetMusicDisplay' in module
+        ? module
+        : (module as { default: typeof module }).default;
 
       this.osmdContainer.nativeElement.innerHTML = '';
       this.osmdInstance = new OpenSheetMusicDisplay(this.osmdContainer.nativeElement, {
         autoResize: true,
         backend: 'svg',
-        darkMode: true,
         drawTitle: true,
         drawComposer: true,
       });

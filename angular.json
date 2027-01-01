@@ -29,7 +29,16 @@
               "src/assets"
             ],
             "styles": [
-              "node_modules/primeng/resources/themes/lara-dark-teal/theme.css",
+              {
+                "input": "node_modules/primeng/resources/themes/lara-dark-green/theme.css",
+                "bundleName": "theme-dark",
+                "inject": false
+              },
+              {
+                "input": "node_modules/primeng/resources/themes/lara-light-green/theme.css",
+                "bundleName": "theme-light",
+                "inject": false
+              },
               "node_modules/primeng/resources/primeng.min.css",
               "node_modules/primeicons/primeicons.css",
               "node_modules/primeflex/primeflex.css",
@@ -80,7 +89,7 @@
             "tsConfig": "tsconfig.spec.json",
             "assets": ["src/favicon.ico", "src/assets"],
             "styles": [
-              "node_modules/primeng/resources/themes/lara-dark-teal/theme.css",
+              "node_modules/primeng/resources/themes/lara-dark-green/theme.css",
               "node_modules/primeng/resources/primeng.min.css",
               "src/styles.scss"
             ],
