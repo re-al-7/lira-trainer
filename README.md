@@ -31,6 +31,12 @@ ng build
 # Salida en: dist/lira-trainer/
 ```
 
+## 🧪 Pruebas
+
+```bash
+ng test
+```
+
 ## 📁 Estructura
 
 Ver `CLAUDE.md` para documentación completa del proyecto.
@@ -39,7 +45,7 @@ Ver `CLAUDE.md` para documentación completa del proyecto.
 
 - Angular 17 (Standalone + Signals)
 - PrimeNG 17 + PrimeFlex + PrimeIcons
-- Pitchy (detección de pitch via MPM)
+- Detector de golpes propio (`src/app/core/audio`): FFT con cancelación de la resonancia previa
 - OpenSheetMusicDisplay (render de MusicXML)
 - Web Audio API
 

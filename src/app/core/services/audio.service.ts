@@ -1,10 +1,10 @@
-import { Injectable, OnDestroy, signal } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, signal } from '@angular/core';
 
 /**
  * AudioService
  * Maneja el acceso al micrófono via Web Audio API.
- * Expone un buffer PCM (Float32Array) actualizado en tiempo real
- * para que PitchDetectionService lo procese.
+ * Entrega el audio en bloques PCM contiguos para que PitchDetectionService
+ * lo procese, y calcula el volumen para el VU meter.
  */
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
@@ -22,13 +22,15 @@ export class AudioService implements OnDestroy {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private animationFrameId: number | null = null;
 
-  /** Buffer de muestras PCM para detección de pitch (tamaño potencia de 2) */
+  private captureNode: AudioWorkletNode | null = null;
+
+  /** Buffer de muestras PCM para el VU meter */
   private _pcmBuffer = new Float32Array(2048);
 
-  /** Solo lectura para servicios externos */
-  get pcmBuffer(): Float32Array {
-    return this._pcmBuffer;
-  }
+  /** Recibe cada bloque de audio, en orden y sin huecos. Se llama fuera de la zona de Angular. */
+  onSamples: ((samples: Float32Array) => void) | null = null;
+
+  constructor(private zone: NgZone) {}
 
   get sampleRate(): number {
     return this.audioContext?.sampleRate ?? 44100;
@@ -52,6 +54,7 @@ export class AudioService implements OnDestroy {
       this.error.set(null);
 
       this.audioContext = new AudioContext();
+      await this.audioContext.audioWorklet.addModule('assets/worklets/pcm-capture.worklet.js');
       this.analyserNode = this.audioContext.createAnalyser();
       this.analyserNode.fftSize = 2048;
       this.analyserNode.smoothingTimeConstant = 0.5;
@@ -59,10 +62,20 @@ export class AudioService implements OnDestroy {
       this.sourceNode = this.audioContext.createMediaStreamSource(this.mediaStream);
       this.sourceNode.connect(this.analyserNode);
 
+      this.captureNode = new AudioWorkletNode(this.audioContext, 'pcm-capture');
+      this.sourceNode.connect(this.captureNode);
+      // Salida en silencio: conectarla garantiza que el navegador procese el nodo
+      this.captureNode.connect(this.audioContext.destination);
+      const port = this.captureNode.port;
+      this.zone.runOutsideAngular(() => {
+        port.onmessage = (e: MessageEvent<Float32Array>) => this.onSamples?.(e.data);
+      });
+
       this.isListening.set(true);
       this._startReadLoop();
 
     } catch (err: unknown) {
+      this._release();
       this.hasPermission.set(false);
       const msg = err instanceof Error ? err.message : 'Error al acceder al micrófono';
       this.error.set(msg);
@@ -78,6 +91,18 @@ export class AudioService implements OnDestroy {
       this.animationFrameId = null;
     }
 
+    this._release();
+    this.isListening.set(false);
+    this.volume.set(0);
+    this._pcmBuffer.fill(0);
+  }
+
+  // ── Internos ──────────────────────────────────────────────────
+
+  /** Libera el micrófono y los nodos de audio */
+  private _release(): void {
+    if (this.captureNode) this.captureNode.port.onmessage = null;
+    this.captureNode?.disconnect();
     this.sourceNode?.disconnect();
     this.analyserNode?.disconnect();
     this.mediaStream?.getTracks().forEach(t => t.stop());
@@ -87,13 +112,8 @@ export class AudioService implements OnDestroy {
     this.analyserNode = null;
     this.mediaStream = null;
     this.audioContext = null;
-
-    this.isListening.set(false);
-    this.volume.set(0);
-    this._pcmBuffer.fill(0);
+    this.captureNode = null;
   }
-
-  // ── Internos ──────────────────────────────────────────────────
 
   private _startReadLoop(): void {
     const read = () => {

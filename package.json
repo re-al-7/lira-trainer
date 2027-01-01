@@ -20,7 +20,6 @@
     "@angular/router": "^17.3.0",
     "@tonejs/midi": "^2.0.28",
     "opensheetmusicdisplay": "^1.7.6",
-    "pitchy": "^4.0.2",
     "primeflex": "^3.3.1",
     "primeicons": "^7.0.0",
     "primeng": "^17.18.0",
