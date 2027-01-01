@@ -56,14 +56,15 @@
   padding: 0;
 }
 
-html, body {
-  height: 100%;
+// La página entera se desplaza con una sola barra, la de la ventana: ni body ni
+// .app-main deben llevar overflow, porque cada uno añadiría la suya.
+body {
+  min-height: 100vh;
   background-color: var(--app-bg);
   color: var(--app-text);
   font-family: var(--app-font-body);
   font-size: 16px;
   line-height: 1.5;
-  overflow-x: hidden;
 }
 
 // ── Scrollbar personalizado ──────────────────────────────────
@@ -121,8 +122,11 @@ h1, h2, h3 {
   }
 }
 
-// El reset global anula los rellenos de PrimeNG, que viven en una @layer
-.p-button { padding: 0.6rem 1.1rem; }
+// El reset global anula los rellenos y márgenes de PrimeNG, que viven en una @layer
+.p-button {
+  gap: 0.5rem;
+  padding: 0.6rem 1.1rem;
+}
 .p-tag { padding: 0.2rem 0.5rem; }
 
 .p-tag:not(.p-tag-success, .p-tag-warning, .p-tag-danger) {
